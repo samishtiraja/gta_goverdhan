@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import govardhanMap from '../data/govardhanMap.json';
 import govardhanPlaces from '../data/govardhanPlaces.json';
+import govardhanBuildings from '../data/govardhanBuildings.json';
 
 export const CITY_BOUND = govardhanMap.bound || 1450;
 export const ROAD_COORDS = [];
@@ -66,6 +67,70 @@ export function constrainToRoads(x, z) {
   const nx = bestCx + ((x - bestCx) / dist) * bestHalfW;
   const nz = bestCz + ((z - bestCz) / dist) * bestHalfW;
   return { x: nx, z: nz, hitEdge: true };
+}
+
+const facadeTextureCache = new Map();
+
+function getFacadeTexture(baseColor = '#fef3c7', style = 'house') {
+  const key = `${baseColor}_${style}`;
+  if (facadeTextureCache.has(key)) return facadeTextureCache.get(key);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+
+  // Wall base
+  ctx.fillStyle = baseColor;
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Subtle horizontal floor lines
+  ctx.fillStyle = 'rgba(0,0,0,0.08)';
+  for (let y = 64; y < 256; y += 64) {
+    ctx.fillRect(0, y, 256, 4);
+  }
+
+  // Windows on upper floors
+  for (let row = 0; row < 3; row++) {
+    const wy = 18 + row * 64;
+    for (let col = 0; col < 4; col++) {
+      const wx = 18 + col * 60;
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(wx - 2, wy - 2, 34, 34);
+      ctx.fillStyle = (row + col) % 2 === 0 ? '#fef08a' : '#bae6fd';
+      ctx.fillRect(wx, wy, 30, 30);
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(wx + 14, wy, 2, 30);
+      ctx.fillRect(wx, wy + 14, 30, 2);
+    }
+  }
+
+  // Ground floor: shop shutters or house door
+  if (style === 'shop') {
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(0, 192, 256, 14);
+    for (let sx = 12; sx < 240; sx += 78) {
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(sx, 208, 64, 48);
+      ctx.fillStyle = '#475569';
+      for (let ly = 214; ly < 254; ly += 6) {
+        ctx.fillRect(sx + 2, ly, 60, 2);
+      }
+    }
+  } else {
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(108, 206, 40, 50);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(30, 210, 40, 28);
+    ctx.fillRect(186, 210, 40, 28);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  facadeTextureCache.set(key, tex);
+  return tex;
 }
 
 function makeSignTexture(text, bgColor = '#fde047', textColor = '#111111') {
@@ -348,32 +413,48 @@ export function createWorld(scene) {
     }
   }
 
-  // 4. Real OSM Buildings
-  const bldgColors = [0xfef3c7, 0xe2e8f0, 0xfde68a, 0xdbeafe, 0xfecdd3, 0xfed7aa, 0xd1fae5];
-  (govardhanMap.buildings || []).forEach((b, idx) => {
-    if (b.points.length < 3) return;
-    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-    const shape = new THREE.Shape();
+  // 4. Manageable Govardhan Buildings (from src/data/govardhanBuildings.json)
+  govardhanBuildings.forEach((b) => {
+    const facadeTex = getFacadeTexture(b.color || '#fef3c7', b.style || 'house');
+    const wallMat = new THREE.MeshLambertMaterial({ map: facadeTex });
+    const roofMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
 
-    b.points.forEach((p, i) => {
-      minX = Math.min(minX, p.x);
-      maxX = Math.max(maxX, p.x);
-      minZ = Math.min(minZ, p.z);
-      maxZ = Math.max(maxZ, p.z);
-      if (i === 0) shape.moveTo(p.x, -p.z);
-      else shape.lineTo(p.x, -p.z);
-    });
-    shape.closePath();
+    if (b.points && b.points.length >= 3) {
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      const shape = new THREE.Shape();
 
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: b.height, bevelEnabled: false });
-    geo.rotateX(-Math.PI / 2);
-    const mat = new THREE.MeshLambertMaterial({ color: bldgColors[idx % bldgColors.length] });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    scene.add(mesh);
+      b.points.forEach((p, i) => {
+        minX = Math.min(minX, p.x);
+        maxX = Math.max(maxX, p.x);
+        minZ = Math.min(minZ, p.z);
+        maxZ = Math.max(maxZ, p.z);
+        if (i === 0) shape.moveTo(p.x, -p.z);
+        else shape.lineTo(p.x, -p.z);
+      });
+      shape.closePath();
 
-    colliders.push({ minX, maxX, minZ, maxZ });
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: b.height, bevelEnabled: false });
+      geo.rotateX(-Math.PI / 2);
+      const mesh = new THREE.Mesh(geo, [roofMat, wallMat]);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+
+      colliders.push({ minX, maxX, minZ, maxZ });
+    } else {
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(b.width || 12, b.height || 8, b.depth || 12),
+        [wallMat, wallMat, roofMat, roofMat, wallMat, wallMat]
+      );
+      mesh.position.set(b.x, (b.height || 8) / 2, b.z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+
+      const hw = (b.width || 12) / 2;
+      const hd = (b.depth || 12) / 2;
+      colliders.push({ minX: b.x - hw, maxX: b.x + hw, minZ: b.z - hd, maxZ: b.z + hd });
+    }
   });
 
   // 5. Roadside Trees (InstancedMesh for crisp 60fps scenery)
