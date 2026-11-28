@@ -1,0 +1,70 @@
+{
+  "zoom": 16,
+  "tileMeters": 1356.0421,
+  "totalMeters": 4068.1263,
+  "tiles": [
+    {
+      "row": 0,
+      "col": 0,
+      "file": "/map-tiles/tile_0_0.png",
+      "centerX": -1356.04,
+      "centerZ": -1356.04
+    },
+    {
+      "row": 0,
+      "col": 1,
+      "file": "/map-tiles/tile_0_1.png",
+      "centerX": 0.0,
+      "centerZ": -1356.04
+    },
+    {
+      "row": 0,
+      "col": 2,
+      "file": "/map-tiles/tile_0_2.png",
+      "centerX": 1356.04,
+      "centerZ": -1356.04
+    },
+    {
+      "row": 1,
+      "col": 0,
+      "file": "/map-tiles/tile_1_0.png",
+      "centerX": -1356.04,
+      "centerZ": 0.0
+    },
+    {
+      "row": 1,
+      "col": 1,
+      "file": "/map-tiles/tile_1_1.png",
+      "centerX": 0.0,
+      "centerZ": 0.0
+    },
+    {
+      "row": 1,
+      "col": 2,
+      "file": "/map-tiles/tile_1_2.png",
+      "centerX": 1356.04,
+      "centerZ": 0.0
+    },
+    {
+      "row": 2,
+      "col": 0,
+      "file": "/map-tiles/tile_2_0.png",
+      "centerX": -1356.04,
+      "centerZ": 1356.04
+    },
+    {
+      "row": 2,
+      "col": 1,
+      "file": "/map-tiles/tile_2_1.png",
+      "centerX": 0.0,
+      "centerZ": 1356.04
+    },
+    {
+      "row": 2,
+      "col": 2,
+      "file": "/map-tiles/tile_2_2.png",
+      "centerX": 1356.04,
+      "centerZ": 1356.04
+    }
+  ]
+}

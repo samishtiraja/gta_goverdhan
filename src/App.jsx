@@ -90,6 +90,13 @@ export default function App() {
     };
   }, [showToast]);
 
+  // Attach minimap canvas once HUD mounts after Start
+  useEffect(() => {
+    if (started && minimapRef.current && engineRef.current) {
+      engineRef.current.setMinimapCanvas(minimapRef.current);
+    }
+  }, [started]);
+
   // Pause engine when Garage or Full Map is open
   useEffect(() => {
     if (engineRef.current) {

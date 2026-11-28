@@ -1,0 +1,74 @@
+[
+  {
+    "name": "🛕 दानघाटी मंदिर (Danghati)",
+    "googleName": "Shree Giriraj ji Maharaj Danghati mandir Goverdhan",
+    "lat": 27.4952187,
+    "lon": 77.4627284,
+    "x": 152.18,
+    "z": 237.14
+  },
+  {
+    "name": "🏫 वात्सल्य पब्लिक स्कूल",
+    "googleName": "Vatsalya Public School Goverdhan",
+    "lat": 27.502064599999997,
+    "lon": 77.4517367,
+    "x": -933.18,
+    "z": -524.94
+  },
+  {
+    "name": "🏨 होटल व्यू (Hotel View)",
+    "googleName": "HOTEL VIEW",
+    "lat": 27.5008256,
+    "lon": 77.4583432,
+    "x": -280.83,
+    "z": -387.02
+  },
+  {
+    "name": "💧 मानसी गंगा कुंड",
+    "googleName": "Manasi Ganga",
+    "lat": 27.4980425,
+    "lon": 77.4635643,
+    "x": 234.73,
+    "z": -77.2
+  },
+  {
+    "name": "🚩 बड़ी परिक्रमा मार्ग",
+    "googleName": "Govardhan Parikrama Marg",
+    "lat": 27.4740756,
+    "lon": 77.4411251,
+    "x": -1981.02,
+    "z": 2590.79
+  },
+  {
+    "name": "🚩 छोटी परिक्रमा मार्ग",
+    "googleName": "Goverdhan Badi Parikrama Samapti",
+    "lat": 27.4951583,
+    "lon": 77.4607256,
+    "x": -45.58,
+    "z": 243.87
+  },
+  {
+    "name": "💧 राधा कुंड (Radha Kund)",
+    "googleName": "Radha Kund, Govardhan",
+    "lat": 27.5255212,
+    "lon": 77.49085769999999,
+    "x": 2929.8,
+    "z": -3136.13
+  },
+  {
+    "name": "💧 कुसुम सरोवर",
+    "googleName": "Kusum Sarovar, Govardhan",
+    "lat": 27.511931999999998,
+    "lon": 77.4786939,
+    "x": 1728.69,
+    "z": -1623.38
+  },
+  {
+    "name": "🚂 गोवर्धन रेलवे स्टेशन",
+    "googleName": "Goverdhan",
+    "lat": 27.5206552,
+    "lon": 77.461745,
+    "x": 55.08,
+    "z": -2594.45
+  }
+]

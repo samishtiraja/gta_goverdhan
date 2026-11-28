@@ -167,6 +167,10 @@ export class GameEngine {
     this.callbacks.onToast('गोवर्धन, मथुरा में आपका स्वागत है! 🇮🇳');
   }
 
+  setMinimapCanvas(canvas) {
+    this.minimapCanvas = canvas;
+  }
+
   setPaused(paused) {
     this.paused = paused;
     this.isDragging = false;

@@ -1,11 +1,30 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X, MapPin, Navigation, Trash2 } from 'lucide-react';
-import govardhanMap from '../data/govardhanMap.json';
-import { CITY_BOUND } from '../game/world.js';
+import govardhanTiles from '../data/govardhanTiles.json';
 import { computeRoadPath } from '../game/gps.js';
 
 export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, onClearWaypoint }) {
   const canvasRef = useRef(null);
+  const [tilesReady, setTilesReady] = useState(false);
+  const tileImagesRef = useRef([]);
+
+  // Preload the 9 cached Google Hybrid tiles ONCE (zero API calls)
+  useEffect(() => {
+    if (tileImagesRef.current.length > 0) return;
+    let loaded = 0;
+    const total = govardhanTiles.tiles.length;
+    tileImagesRef.current = govardhanTiles.tiles.map((t) => {
+      const img = new Image();
+      img.src = t.file;
+      img.onload = () => {
+        loaded++;
+        if (loaded === total) setTilesReady(true);
+      };
+      return { img, ...t };
+    });
+  }, []);
+
+  const halfSpan = govardhanTiles.totalMeters / 2;
 
   useEffect(() => {
     if (!isOpen || !snapshot || !canvasRef.current) return;
@@ -13,101 +32,29 @@ export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, 
     const ctx = canvas.getContext('2d');
     const w = canvas.width;
     const h = canvas.height;
-    const pad = 24;
+    const pad = 16;
     const drawSize = w - pad * 2;
-    const scale = drawSize / (CITY_BOUND * 2);
+    const scale = drawSize / (halfSpan * 2);
 
-    const toX = (wx) => pad + (wx + CITY_BOUND) * scale;
-    const toY = (wz) => pad + (wz + CITY_BOUND) * scale;
+    const toX = (wx) => pad + (wx + halfSpan) * scale;
+    const toY = (wz) => pad + (wz + halfSpan) * scale;
 
-    ctx.fillStyle = '#e5e7eb';
+    ctx.fillStyle = '#0f172a';
     ctx.fillRect(0, 0, w, h);
 
-    // Google Maps-like light terrain
-    ctx.fillStyle = '#f3f1e9';
-    ctx.fillRect(pad, pad, drawSize, drawSize);
+    // Draw the 3x3 Cached Google Hybrid Map Tiles
+    const tilePxSize = govardhanTiles.tileMeters * scale;
+    for (const t of tileImagesRef.current) {
+      if (t.img.complete && t.img.naturalWidth > 0) {
+        const dx = toX(t.centerX - govardhanTiles.tileMeters / 2);
+        const dy = toY(t.centerZ - govardhanTiles.tileMeters / 2);
+        ctx.drawImage(t.img, dx, dy, tilePxSize + 0.5, tilePxSize + 0.5);
+      }
+    }
+
     ctx.strokeStyle = '#ff9933';
     ctx.lineWidth = 2;
     ctx.strokeRect(pad, pad, drawSize, drawSize);
-
-    // Water Kunds (Manasi Ganga light blue)
-    ctx.fillStyle = '#93c5fd';
-    for (const water of govardhanMap.waters || []) {
-      if (water.points.length < 3) continue;
-      ctx.beginPath();
-      water.points.forEach((pt, idx) => {
-        if (idx === 0) ctx.moveTo(toX(pt.x), toY(pt.z));
-        else ctx.lineTo(toX(pt.x), toY(pt.z));
-      });
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    // Buildings
-    ctx.fillStyle = '#dfd9cc';
-    for (const b of govardhanMap.buildings || []) {
-      if (b.points.length < 3) continue;
-      ctx.beginPath();
-      b.points.forEach((pt, idx) => {
-        if (idx === 0) ctx.moveTo(toX(pt.x), toY(pt.z));
-        else ctx.lineTo(toX(pt.x), toY(pt.z));
-      });
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    // Railways
-    ctx.strokeStyle = '#9ca3af';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([4, 4]);
-    for (const rail of govardhanMap.railways || []) {
-      ctx.beginPath();
-      rail.points.forEach((pt, idx) => {
-        if (idx === 0) ctx.moveTo(toX(pt.x), toY(pt.z));
-        else ctx.lineTo(toX(pt.x), toY(pt.z));
-      });
-      ctx.stroke();
-    }
-    ctx.setLineDash([]);
-
-    // Real Govardhan Roads (Casing + White Road Fill like Google Maps)
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#cbd5e1';
-    for (const r of govardhanMap.roads) {
-      ctx.lineWidth = Math.max(2.5, r.width * scale * 1.15);
-      ctx.beginPath();
-      r.points.forEach((pt, idx) => {
-        if (idx === 0) ctx.moveTo(toX(pt.x), toY(pt.z));
-        else ctx.lineTo(toX(pt.x), toY(pt.z));
-      });
-      ctx.stroke();
-    }
-
-    ctx.strokeStyle = '#ffffff';
-    for (const r of govardhanMap.roads) {
-      ctx.lineWidth = Math.max(1.4, r.width * scale * 0.8);
-      ctx.beginPath();
-      r.points.forEach((pt, idx) => {
-        if (idx === 0) ctx.moveTo(toX(pt.x), toY(pt.z));
-        else ctx.lineTo(toX(pt.x), toY(pt.z));
-      });
-      ctx.stroke();
-    }
-
-    // Parked Vehicles
-    ctx.fillStyle = '#facc15';
-    snapshot.vehicles.forEach((v) => {
-      ctx.fillRect(toX(v.x) - 2, toY(v.z) - 2, 4, 4);
-    });
-
-    // Police Cars
-    ctx.fillStyle = '#3b82f6';
-    snapshot.police.forEach((p) => {
-      ctx.beginPath();
-      ctx.arc(toX(p.x), toY(p.z), 4, 0, Math.PI * 2);
-      ctx.fill();
-    });
 
     // Draw GPS Route if customWaypoint is set
     if (snapshot.customWaypoint) {
@@ -119,7 +66,7 @@ export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, 
       );
       ctx.save();
       ctx.strokeStyle = '#06b6d4';
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 4.5;
       ctx.setLineDash([8, 5]);
       ctx.beginPath();
       path.forEach((pt, idx) => {
@@ -147,18 +94,18 @@ export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, 
     ctx.font = 'bold 11px "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
     snapshot.landmarks.forEach((lm) => {
-      const lx = toX(lm.x);
-      const ly = toY(lm.z);
+      const lx = toX(lm.rawX ?? lm.x);
+      const ly = toY(lm.rawZ ?? lm.z);
       ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
       const textWidth = ctx.measureText(lm.name).width;
-      ctx.fillRect(lx - textWidth / 2 - 4, ly - 18, textWidth + 8, 16);
+      ctx.fillRect(lx - textWidth / 2 - 4, ly - 19, textWidth + 8, 16);
 
       ctx.fillStyle = '#fde047';
-      ctx.fillText(lm.name, lx, ly - 6);
+      ctx.fillText(lm.name, lx, ly - 7);
 
       ctx.fillStyle = '#f97316';
       ctx.beginPath();
-      ctx.arc(lx, ly, 3.5, 0, Math.PI * 2);
+      ctx.arc(lx, ly, 4, 0, Math.PI * 2);
       ctx.fill();
     });
 
@@ -194,7 +141,7 @@ export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, 
     ctx.fill();
     ctx.stroke();
     ctx.restore();
-  }, [isOpen, snapshot]);
+  }, [isOpen, snapshot, tilesReady, halfSpan]);
 
   if (!isOpen || !snapshot) return null;
 
@@ -207,13 +154,13 @@ export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, 
     const cx = (e.clientX - rect.left) * scaleX;
     const cy = (e.clientY - rect.top) * scaleY;
 
-    const pad = 24;
+    const pad = 16;
     const drawSize = canvas.width - pad * 2;
-    const worldX = ((cx - pad) / drawSize) * (CITY_BOUND * 2) - CITY_BOUND;
-    const worldZ = ((cy - pad) / drawSize) * (CITY_BOUND * 2) - CITY_BOUND;
+    const worldX = ((cx - pad) / drawSize) * (halfSpan * 2) - halfSpan;
+    const worldZ = ((cy - pad) / drawSize) * (halfSpan * 2) - halfSpan;
 
-    const clampedX = Math.max(-CITY_BOUND, Math.min(CITY_BOUND, worldX));
-    const clampedZ = Math.max(-CITY_BOUND, Math.min(CITY_BOUND, worldZ));
+    const clampedX = Math.max(-halfSpan, Math.min(halfSpan, worldX));
+    const clampedZ = Math.max(-halfSpan, Math.min(halfSpan, worldZ));
 
     onSelectWaypoint({
       x: clampedX,
@@ -235,7 +182,7 @@ export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, 
         <div className="garage-header">
           <div>
             <h2>
-              <MapPin size={22} /> गोवर्धन, मथुरा — पूरा मैप (रास्ता चुनने के लिए क्लिक करें)
+              <MapPin size={22} /> गोवर्धन, मथुरा — असली Google Satellite मैप
             </h2>
             <p>
               <Navigation size={13} className="inline-icon" /> मिशन:{' '}
@@ -292,10 +239,8 @@ export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, 
 
         <div className="map-legend">
           <span><i className="dot orange" /> आप</span>
-          <span><i className="dot cyan" /> चुना हुआ रास्ता (GPS)</span>
+          <span><i className="dot cyan" /> GPS रास्ता</span>
           <span><i className="dot green" /> मिशन</span>
-          <span><i className="dot yellow" /> गाड़ियाँ</span>
-          <span><i className="dot blue" /> पुलिस</span>
           <span className="map-hint">बंद करने के लिए <b>M</b> या <b>Esc</b> दबाएं</span>
         </div>
       </div>

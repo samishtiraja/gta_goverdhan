@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import govardhanMap from '../data/govardhanMap.json';
+import govardhanPlaces from '../data/govardhanPlaces.json';
 
-export const CITY_BOUND = govardhanMap.bound || 2480;
+export const CITY_BOUND = govardhanMap.bound || 1450;
 export const ROAD_COORDS = [];
 
 // Precompute road segments for fast Road-Only Driving constraint
@@ -62,7 +63,6 @@ export function constrainToRoads(x, z) {
     return { x, z, hitEdge: false };
   }
 
-  // Clamp vehicle back onto the road edge
   const nx = bestCx + ((x - bestCx) / dist) * bestHalfW;
   const nz = bestCz + ((z - bestCz) / dist) * bestHalfW;
   return { x: nx, z: nz, hitEdge: true };
@@ -100,43 +100,15 @@ function addSignPost(scene, x, z, y, text, bg = '#fde047') {
   );
   sign.position.set(x, y, z);
   scene.add(sign);
-}
 
-function addStuntRampToScene(scene, ramps, x, z, width, length, height, rotY = 0) {
-  const rampLen = Math.hypot(length, height);
-  const angle = Math.atan2(height, length);
-
-  const group = new THREE.Group();
-  group.position.set(x, 0, z);
-  group.rotation.y = rotY;
-
-  const mesh = new THREE.Mesh(
-    new THREE.BoxGeometry(width, 0.3, rampLen),
-    new THREE.MeshLambertMaterial({ color: 0xf97316 })
-  );
-  const stripe = new THREE.Mesh(
-    new THREE.BoxGeometry(width * 0.85, 0.32, rampLen * 0.85),
-    new THREE.MeshBasicMaterial({ color: 0xfacc15 })
-  );
-  mesh.add(stripe);
-  mesh.position.set(0, height / 2, 0);
-  mesh.rotation.x = -angle;
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  group.add(mesh);
-
-  const sup = new THREE.Mesh(
-    new THREE.BoxGeometry(width, height, 0.7),
+  const post = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.18, 0.18, y, 8),
     new THREE.MeshLambertMaterial({ color: 0x334155 })
   );
-  sup.position.set(0, height / 2, length / 2 - 0.35);
-  group.add(sup);
-
-  scene.add(group);
-  ramps.push({ x, z, width, length, height, rotY });
+  post.position.set(x, y / 2, z);
+  scene.add(post);
 }
 
-// Custom 3D Indian Temple (Danghati Mandir)
 function buildTemple(scene, colliders, x, z, name) {
   const base = new THREE.Mesh(
     new THREE.BoxGeometry(18, 2, 18),
@@ -175,7 +147,6 @@ function buildTemple(scene, colliders, x, z, name) {
   colliders.push({ minX: x - 9, maxX: x + 9, minZ: z - 9, maxZ: z + 9 });
 }
 
-// Custom 3D School (Vatsalya Public School)
 function buildSchool(scene, colliders, x, z, name) {
   const main = new THREE.Mesh(
     new THREE.BoxGeometry(28, 10, 14),
@@ -204,7 +175,6 @@ function buildSchool(scene, colliders, x, z, name) {
   colliders.push({ minX: x - 14, maxX: x + 14, minZ: z - 7, maxZ: z + 7 });
 }
 
-// Custom 3D Hotel (Hotel View)
 function buildHotel(scene, colliders, x, z, name) {
   const bldg = new THREE.Mesh(
     new THREE.BoxGeometry(20, 22, 16),
@@ -233,54 +203,38 @@ function buildHotel(scene, colliders, x, z, name) {
   colliders.push({ minX: x - 10, maxX: x + 10, minZ: z - 8, maxZ: z + 8 });
 }
 
-// Custom 3D Parikrama Welcome Gate
-function buildParikramaGate(scene, x, z, name, color = 0xff9933) {
-  const pillarMat = new THREE.MeshLambertMaterial({ color });
-  const p1 = new THREE.Mesh(new THREE.BoxGeometry(1.5, 9, 1.5), pillarMat);
-  p1.position.set(x - 6, 4.5, z);
-  p1.castShadow = true;
-  scene.add(p1);
+function addStuntRampToScene(scene, ramps, x, z, width, length, height, rotY = 0) {
+  const rampLen = Math.hypot(length, height);
+  const angle = Math.atan2(height, length);
 
-  const p2 = new THREE.Mesh(new THREE.BoxGeometry(1.5, 9, 1.5), pillarMat);
-  p2.position.set(x + 6, 4.5, z);
-  p2.castShadow = true;
-  scene.add(p2);
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+  group.rotation.y = rotY;
 
-  const top = new THREE.Mesh(new THREE.BoxGeometry(14.5, 2.2, 2), pillarMat);
-  top.position.set(x, 9.5, z);
-  top.castShadow = true;
-  scene.add(top);
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(width, 0.3, rampLen),
+    new THREE.MeshLambertMaterial({ color: 0xf97316 })
+  );
+  const stripe = new THREE.Mesh(
+    new THREE.BoxGeometry(width * 0.85, 0.32, rampLen * 0.85),
+    new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+  );
+  mesh.add(stripe);
+  mesh.position.set(0, height / 2, 0);
+  mesh.rotation.x = -angle;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  group.add(mesh);
 
-  addSignPost(scene, x, z + 1.2, 9.5, name, '#fde047');
-}
+  const sup = new THREE.Mesh(
+    new THREE.BoxGeometry(width, height, 0.7),
+    new THREE.MeshLambertMaterial({ color: 0x334155 })
+  );
+  sup.position.set(0, height / 2, length / 2 - 0.35);
+  group.add(sup);
 
-// Iconic Sacred Govardhan Hill (Giriraj Parvat) Ridge
-function buildGovardhanHill(scene) {
-  const rockMat = new THREE.MeshLambertMaterial({ color: 0x78716c });
-  const greenMat = new THREE.MeshLambertMaterial({ color: 0x3f6212 });
-
-  const hillPoints = [
-    [-750, 720, 48, 28],
-    [-550, 560, 55, 32],
-    [-350, 410, 52, 30],
-    [-160, 290, 46, 26],
-    [180, -340, 50, 28],
-    [420, -580, 58, 34],
-    [680, -820, 54, 30],
-    [950, -1060, 52, 28],
-  ];
-
-  hillPoints.forEach(([hx, hz, rad, height], i) => {
-    const mound = new THREE.Mesh(
-      new THREE.ConeGeometry(rad, height, 7),
-      i % 2 === 0 ? rockMat : greenMat
-    );
-    mound.position.set(hx, height / 2 - 2, hz);
-    mound.rotation.y = i * 0.7;
-    mound.castShadow = true;
-    mound.receiveShadow = true;
-    scene.add(mound);
-  });
+  scene.add(group);
+  ramps.push({ x, z, width, length, height, rotY });
 }
 
 export function createWorld(scene) {
@@ -288,19 +242,17 @@ export function createWorld(scene) {
   const ramps = [];
   const landmarks = [];
 
-  const totalSize = CITY_BOUND * 2 + 400;
+  // 1. Crisp Green Grass Ground (High contrast, never blurry!)
+  const totalSize = CITY_BOUND * 2 + 1200;
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(totalSize, totalSize),
-    new THREE.MeshLambertMaterial({ color: 0x5c8347 })
+    new THREE.MeshLambertMaterial({ color: 0x4d7c3f })
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
 
-  // Sacred Govardhan Hill
-  buildGovardhanHill(scene);
-
-  // Water Bodies (20 Kunds: Manasi Ganga, Radha Kund, Kusum Sarovar, Uddhava Kund)
+  // 2. Crisp Blue Water Kunds (Manasi Ganga, Radha Kund, Kusum Sarovar)
   const waterMat = new THREE.MeshLambertMaterial({ color: 0x0ea5e9 });
   for (const w of govardhanMap.waters || []) {
     if (w.points.length < 3) continue;
@@ -317,24 +269,7 @@ export function createWorld(scene) {
     scene.add(mesh);
   }
 
-  // Railways
-  const railMat = new THREE.MeshLambertMaterial({ color: 0x57534e });
-  for (const rail of govardhanMap.railways || []) {
-    for (let i = 0; i < rail.points.length - 1; i++) {
-      const a = rail.points[i];
-      const b = rail.points[i + 1];
-      const dx = b.x - a.x;
-      const dz = b.z - a.z;
-      const len = Math.hypot(dx, dz);
-      if (len < 1) continue;
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.22, len), railMat);
-      mesh.position.set((a.x + b.x) / 2, 0.11, (a.z + b.z) / 2);
-      mesh.rotation.y = Math.atan2(dx, dz);
-      scene.add(mesh);
-    }
-  }
-
-  // Real Govardhan Roads (988 roads)
+  // 3. Solid Crisp Asphalt Roads, Sidewalks & Yellow Centerlines
   const roadMat = new THREE.MeshLambertMaterial({ color: 0x2b2d42 });
   const sidewalkMat = new THREE.MeshLambertMaterial({ color: 0x9ca3af });
   const lineMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
@@ -353,7 +288,7 @@ export function createWorld(scene) {
       const mz = (a.z + b.z) / 2;
 
       const swMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(road.width + 2.6, 0.1, len + road.width * 0.6),
+        new THREE.BoxGeometry(road.width + 2.4, 0.1, len + road.width * 0.55),
         sidewalkMat
       );
       swMesh.position.set(mx, 0.05, mz);
@@ -362,7 +297,7 @@ export function createWorld(scene) {
       scene.add(swMesh);
 
       const rMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(road.width, 0.16, len + road.width * 0.5),
+        new THREE.BoxGeometry(road.width, 0.16, len + road.width * 0.45),
         roadMat
       );
       rMesh.position.set(mx, 0.08, mz);
@@ -379,7 +314,7 @@ export function createWorld(scene) {
     }
   }
 
-  // Real Govardhan Buildings (194 buildings)
+  // 4. Real OSM Buildings
   const bldgColors = [0xfef3c7, 0xe2e8f0, 0xfde68a, 0xdbeafe, 0xfecdd3, 0xfed7aa, 0xd1fae5];
   (govardhanMap.buildings || []).forEach((b, idx) => {
     if (b.points.length < 3) return;
@@ -407,50 +342,80 @@ export function createWorld(scene) {
     colliders.push({ minX, maxX, minZ, maxZ });
   });
 
-  // --- Accurate Famous Govardhan Landmarks ---
-  // 1. Danghati Mandir (27.4954 N, 77.4629 E => x: 169, z: 217)
-  buildTemple(scene, colliders, 169, 217, '🛕 दानघाटी मंदिर (Danghati)');
-  landmarks.push({ name: '🛕 दानघाटी मंदिर', x: 169, z: 235 });
+  // 5. Roadside Trees (InstancedMesh for crisp 60fps scenery)
+  const treeCoords = [];
+  for (let i = 0; i < govardhanMap.roads.length; i += 4) {
+    const r = govardhanMap.roads[i];
+    if (r.points.length < 2) continue;
+    const a = r.points[0];
+    const b = r.points[1];
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const nx = -dz / len;
+    const nz = dx / len;
+    const side = i % 2 === 0 ? 1 : -1;
+    const tx = a.x + nx * (r.width / 2 + 4.5) * side;
+    const tz = a.z + nz * (r.width / 2 + 4.5) * side;
+    if (Math.abs(tx) <= CITY_BOUND && Math.abs(tz) <= CITY_BOUND) {
+      treeCoords.push([tx, tz]);
+    }
+  }
+  if (treeCoords.length > 0) {
+    const dummy = new THREE.Object3D();
+    const trunkInst = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.35, 0.45, 2.8, 7),
+      new THREE.MeshLambertMaterial({ color: 0x78350f }),
+      treeCoords.length
+    );
+    const crownInst = new THREE.InstancedMesh(
+      new THREE.DodecahedronGeometry(2.2),
+      new THREE.MeshLambertMaterial({ color: 0x15803d }),
+      treeCoords.length
+    );
+    treeCoords.forEach(([tx, tz], i) => {
+      dummy.position.set(tx, 1.4, tz);
+      dummy.updateMatrix();
+      trunkInst.setMatrixAt(i, dummy.matrix);
 
-  // 2. Mansi Ganga Kund (real polygon in govardhanMap)
-  addSignPost(scene, 220, -140, 5.0, '💧 मानसी गंगा कुंड', '#38bdf8');
-  landmarks.push({ name: '💧 मानसी गंगा कुंड', x: 220, z: -140 });
-
-  // 3. Choti Parikrama Marg (South-East of Manasi Ganga, per Google Maps)
-  buildParikramaGate(scene, 380, 280, '🚩 छोटी परिक्रमा मार्ग', 0xf97316);
-  const chotiGate = constrainToRoads(380, 280);
-  landmarks.push({ name: '🚩 छोटी परिक्रमा मार्ग', x: chotiGate.x, z: chotiGate.z });
-
-  // 4. Badi Parikrama Marg (Govardhan Parikrama Marg South-West of Danghati)
-  buildParikramaGate(scene, -180, 620, '🚩 बड़ी परिक्रमा मार्ग', 0xdc2626);
-  const badiGate = constrainToRoads(-180, 620);
-  landmarks.push({ name: '🚩 बड़ी परिक्रमा मार्ग', x: badiGate.x, z: badiGate.z });
-
-  // 5. Vatsalya Public School (Exact Google Maps Pin: 27.5020646, 77.4517367 => x: -933.18, z: -524.94)
-  buildSchool(scene, colliders, -933.18, -524.94, '🏫 वात्सल्य पब्लिक स्कूल');
-  const schoolGate = constrainToRoads(-933.18, -524.94);
-  landmarks.push({ name: '🏫 वात्सल्य पब्लिक स्कूल', x: schoolGate.x, z: schoolGate.z });
-
-  // 6. Hotel View (Exact Google Maps Pin: 27.5008256, 77.4583432 => x: -280.83, z: -387.02)
-  buildHotel(scene, colliders, -280.83, -387.02, '🏨 होटल व्यू (Hotel View)');
-  const hotelGate = constrainToRoads(-280.83, -387.02);
-  landmarks.push({ name: '🏨 होटल व्यू (Hotel View)', x: hotelGate.x, z: hotelGate.z });
-
-  // 7. Kusum Sarovar & Radha Kund (from real OSM waters)
-  addSignPost(scene, 1421, -1447, 5.5, '💧 राधा कुंड (Radha Kund)', '#38bdf8');
-  landmarks.push({ name: '💧 राधा कुंड', x: 1421, z: -1447 });
-
-  // 8. Govardhan Railway Station (on real rail track)
-  if (govardhanMap.railways && govardhanMap.railways.length > 0) {
-    const rPt = govardhanMap.railways[0].points[0];
-    addSignPost(scene, rPt.x, rPt.z, 5.0, '🚂 गोवर्धन रेलवे स्टेशन', '#fb923c');
-    landmarks.push({ name: '🚂 गोवर्धन रेलवे स्टेशन', x: rPt.x, z: rPt.z });
+      dummy.position.set(tx, 3.8, tz);
+      dummy.updateMatrix();
+      crownInst.setMatrixAt(i, dummy.matrix);
+    });
+    scene.add(trunkInst);
+    scene.add(crownInst);
   }
 
-  // Add 8 Stunt Ramps on wide straight roads in Govardhan
+  // 6. Exact Google Places Landmarks with Custom 3D Models
+  for (const place of govardhanPlaces) {
+    if (Math.abs(place.x) > CITY_BOUND && Math.abs(place.z) > CITY_BOUND) {
+      continue;
+    }
+
+    if (place.name.includes('दानघाटी')) {
+      buildTemple(scene, colliders, place.x, place.z, place.name);
+    } else if (place.name.includes('वात्सल्य')) {
+      buildSchool(scene, colliders, place.x, place.z, place.name);
+    } else if (place.name.includes('होटल व्यू')) {
+      buildHotel(scene, colliders, place.x, place.z, place.name);
+    } else {
+      addSignPost(scene, place.x, place.z, 6.0, place.name, '#fde047');
+    }
+
+    const roadGate = constrainToRoads(place.x, place.z);
+    landmarks.push({
+      name: place.name,
+      x: roadGate.x,
+      z: roadGate.z,
+      rawX: place.x,
+      rawZ: place.z,
+    });
+  }
+
+  // 7. Add 6 Stunt Ramps on wide straight roads in Govardhan
   let rampsAdded = 0;
   for (const road of govardhanMap.roads) {
-    if (rampsAdded >= 8) break;
+    if (rampsAdded >= 6) break;
     if (road.width >= 9 && road.points.length >= 2) {
       const a = road.points[0];
       const b = road.points[1];
