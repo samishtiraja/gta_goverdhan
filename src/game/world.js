@@ -269,29 +269,76 @@ function buildHotel(scene, colliders, x, z, name) {
 }
 
 function buildBusStand(scene, colliders, x, z, name) {
-  const roof = new THREE.Mesh(
-    new THREE.BoxGeometry(20, 0.8, 9),
+  // Aligned with Mathura - Govardhan Rd (approx -20 deg / -0.35 rad)
+  const yardGroup = new THREE.Group();
+  yardGroup.position.set(x, 0, z);
+  yardGroup.rotation.y = -0.35;
+
+  // Paved Bus Stand Yard Floor
+  const yardFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(34, 0.14, 52),
+    new THREE.MeshLambertMaterial({ color: 0x475569 })
+  );
+  yardFloor.position.set(0, 0.07, 0);
+  yardFloor.receiveShadow = true;
+  yardGroup.add(yardFloor);
+
+  // White painted diagonal Bus Parking Bay lines
+  const lineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+  for (let bz = -16; bz <= 16; bz += 8) {
+    const bayLine = new THREE.Mesh(new THREE.BoxGeometry(11, 0.16, 0.28), lineMat);
+    bayLine.position.set(-5, 0.08, bz);
+    bayLine.rotation.y = 0.35;
+    yardGroup.add(bayLine);
+  }
+
+  // Bus Stand Passenger Shelter Canopy
+  const shelterRoof = new THREE.Mesh(
+    new THREE.BoxGeometry(8, 0.5, 22),
     new THREE.MeshLambertMaterial({ color: 0x2563eb })
   );
-  roof.position.set(x, 4.8, z);
-  roof.castShadow = true;
-  scene.add(roof);
+  shelterRoof.position.set(8, 4.5, -2);
+  shelterRoof.castShadow = true;
+  yardGroup.add(shelterRoof);
 
   const pillarMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
-  [
-    [-8, -3],
-    [8, -3],
-    [-8, 3],
-    [8, 3],
-  ].forEach(([px, pz]) => {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(0.6, 4.8, 0.6), pillarMat);
-    p.position.set(x + px, 2.4, z + pz);
+  [-10, 0, 8].forEach((pz) => {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, 4.5, 0.5), pillarMat);
+    p.position.set(8, 2.25, pz);
     p.castShadow = true;
-    scene.add(p);
+    yardGroup.add(p);
   });
 
-  addSignPost(scene, x, z + 5, 6.2, name, '#fbbf24');
-  colliders.push({ minX: x - 9, maxX: x + 9, minZ: z - 4, maxZ: z + 4 });
+  // Multilevel Car Parking Building (West side of Bus Stand)
+  const parkingTex = getFacadeTexture('#e7e0c9', 'house');
+  const parkingBldg = new THREE.Mesh(
+    new THREE.BoxGeometry(32, 14, 46),
+    new THREE.MeshLambertMaterial({ map: parkingTex })
+  );
+  parkingBldg.position.set(-34, 7, -4);
+  parkingBldg.castShadow = true;
+  parkingBldg.receiveShadow = true;
+  yardGroup.add(parkingBldg);
+
+  // East-side Sulabh / Terminal Building
+  const eastBldg = new THREE.Mesh(
+    new THREE.BoxGeometry(14, 8, 40),
+    new THREE.MeshLambertMaterial({ map: getFacadeTexture('#f1f5f9', 'shop') })
+  );
+  eastBldg.position.set(24, 4, 4);
+  eastBldg.castShadow = true;
+  eastBldg.receiveShadow = true;
+  yardGroup.add(eastBldg);
+
+  scene.add(yardGroup);
+
+  // Signboards for Bus Stand & Multilevel Car Parking
+  addSignPost(scene, x + 6, z - 24, 6.2, name, '#fbbf24');
+  addSignPost(scene, x - 34, z - 16, 15.5, '🅿️ मल्टीलेवल कार पार्किंग', '#60a5fa');
+
+  // Colliders for Multilevel Parking & East Building
+  colliders.push({ minX: x - 48, maxX: x - 18, minZ: z - 28, maxZ: z + 20 });
+  colliders.push({ minX: x + 16, maxX: x + 32, minZ: z - 16, maxZ: z + 24 });
 }
 
 export function getBusStandSpawn() {

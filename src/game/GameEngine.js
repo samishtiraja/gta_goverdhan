@@ -59,12 +59,14 @@ export class GameEngine {
     this.vehicles = spawnParkedVehicles(this.scene);
     const startSpot = getBusStandSpawn();
     this.player.group.position.set(startSpot.x, 0, startSpot.z);
+    this.player.group.rotation.y = 2.8; // Face toward Mathura-Govardhan Rd
     this.vehicles.forEach((v, i) => {
       const snapped = constrainToRoads(
         startSpot.x + (i - 2) * 5,
         startSpot.z + (i % 2 === 0 ? 4 : -4)
       );
       v.mesh.position.set(snapped.x, 0, snapped.z);
+      v.mesh.rotation.y = 2.8;
     });
     this.traffic = new TrafficManager(this.scene);
     this.missions = new MissionManager(this.scene, this.landmarks);
