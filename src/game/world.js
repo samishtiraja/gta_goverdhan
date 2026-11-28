@@ -323,22 +323,22 @@ function buildBusStand(scene, colliders, x, z, name) {
   enquiryRoof.castShadow = true;
   yardGroup.add(enquiryRoof);
 
-  // Right-side Terminal / Sulabh Building (kept)
-  const rightBldg = new THREE.Mesh(
+  // Building & side road on the opposite side
+  const sideBldg = new THREE.Mesh(
     new THREE.BoxGeometry(14, 8, 36),
     new THREE.MeshLambertMaterial({ map: getFacadeTexture('#f1f5f9', 'shop') })
   );
-  rightBldg.position.set(24, 4, 2);
-  rightBldg.castShadow = true;
-  rightBldg.receiveShadow = true;
-  yardGroup.add(rightBldg);
+  sideBldg.position.set(-24, 4, 2);
+  sideBldg.castShadow = true;
+  sideBldg.receiveShadow = true;
+  yardGroup.add(sideBldg);
 
-  // Road emerging along the right-side building
+  // Road emerging along the building
   const sideRoad = new THREE.Mesh(
     new THREE.BoxGeometry(8, 0.15, 58),
     new THREE.MeshLambertMaterial({ color: 0x2b2d42 })
   );
-  sideRoad.position.set(36, 0.075, 2);
+  sideRoad.position.set(-36, 0.075, 2);
   sideRoad.receiveShadow = true;
   yardGroup.add(sideRoad);
 
@@ -348,8 +348,8 @@ function buildBusStand(scene, colliders, x, z, name) {
   addSignPost(scene, x + 6, z - 24, 6.2, name, '#fbbf24');
   addSignPost(scene, x - 6, z - 16, 5.2, '🎫 पूछताछ केंद्र (Enquiry)', '#60a5fa');
 
-  // Collider only for Right-side building (Left building removed!)
-  colliders.push({ minX: x + 16, maxX: x + 32, minZ: z - 16, maxZ: z + 20 });
+  // Collider for the side building
+  colliders.push({ minX: x - 32, maxX: x - 16, minZ: z - 16, maxZ: z + 20 });
 }
 
 export function getBusStandSpawn() {
