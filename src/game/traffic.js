@@ -1,80 +1,74 @@
-import * as THREE from 'three';
+import govardhanMap from '../data/govardhanMap.json';
 import { buildVehicleMesh } from './vehicles.js';
-import { CITY_BOUND, ROAD_COORDS, resolveCircleCollisions } from './world.js';
+import { resolveCircleCollisions } from './world.js';
 import { sound } from './audio.js';
 
 export class TrafficManager {
   constructor(scene) {
     this.scene = scene;
-    this.cars = [];
+    this.osmCars = [];
     this.policeCars = [];
     this.sirenFlash = 0;
 
     const types = ['auto', 'sports', 'suv', 'bike', 'bus'];
     const colors = [0x10b981, 0xf59e0b, 0xec4899, 0xef4444, 0x3b82f6, 0x06b6d4, 0xeab308];
 
-    // Spawn 24 AI traffic vehicles across the 11x11 road grid
-    ROAD_COORDS.forEach((road, idx) => {
-      for (let k = 0; k < 2; k++) {
-        const axis = k === 0 ? 'x' : 'z';
-        const dir = (idx + k) % 2 === 0 ? 1 : -1;
-        const type = types[(idx + k) % types.length];
-        const col = colors[(idx * 2 + k) % colors.length];
-        const pos = ((idx * 170) % 1600) - 800;
+    const longRoads = govardhanMap.roads.filter((r) => r.points.length >= 2);
+    const step = Math.max(1, Math.floor(longRoads.length / 20));
+    for (let i = 0; i < longRoads.length && this.osmCars.length < 20; i += step) {
+      const road = longRoads[i];
+      const type = types[i % types.length];
+      const col = colors[i % colors.length];
+      const mesh = buildVehicleMesh(type, col);
+      mesh.position.set(road.points[0].x, 0, road.points[0].z);
+      scene.add(mesh);
+      this.osmCars.push({
+        mesh,
+        points: road.points,
+        segIdx: 0,
+        dir: 1,
+        speed: type === 'auto' || type === 'bus' ? 9 : 13,
+      });
+    }
 
-        const mesh = buildVehicleMesh(type, col);
-        const laneOffset = dir * 3.8;
-        if (axis === 'x') {
-          mesh.position.set(pos, 0, road + laneOffset);
-          mesh.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
-        } else {
-          mesh.position.set(road - laneOffset, 0, pos);
-          mesh.rotation.y = dir > 0 ? 0 : Math.PI;
-        }
-        scene.add(mesh);
-        this.cars.push({
-          mesh,
-          axis,
-          dir,
-          speed: type === 'auto' || type === 'bus' ? 11 : 16,
-        });
-      }
-    });
-
-    // 4 Police Patrol Cars
-    [
-      [-180, -180],
-      [180, 180],
-      [540, -540],
-      [-540, 540],
-    ].forEach(([px, pz]) => {
+    for (let i = 0; i < 3 && i < longRoads.length; i++) {
+      const r = longRoads[(i * 15) % longRoads.length];
       const pMesh = buildVehicleMesh('police');
-      pMesh.position.set(px, 0, pz);
+      pMesh.position.set(r.points[0].x, 0, r.points[0].z);
       scene.add(pMesh);
       this.policeCars.push({ mesh: pMesh });
-    });
+    }
   }
 
   update(dt, playerPos, wantedLevel, colliders, onHitTraffic) {
     this.sirenFlash += dt * 10;
 
-    for (const c of this.cars) {
-      if (c.axis === 'x') {
-        c.mesh.position.x += c.dir * c.speed * dt;
-        if (c.mesh.position.x > CITY_BOUND) c.mesh.position.x = -CITY_BOUND;
-        if (c.mesh.position.x < -CITY_BOUND) c.mesh.position.x = CITY_BOUND;
+    for (const c of this.osmCars) {
+      const targetIdx = c.segIdx + c.dir;
+      const targetPt = c.points[targetIdx];
+      if (!targetPt) {
+        c.dir *= -1;
+        continue;
+      }
+      const dx = targetPt.x - c.mesh.position.x;
+      const dz = targetPt.z - c.mesh.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 1.5) {
+        c.segIdx = targetIdx;
+        if (c.segIdx <= 0) c.dir = 1;
+        if (c.segIdx >= c.points.length - 1) c.dir = -1;
       } else {
-        c.mesh.position.z += c.dir * c.speed * dt;
-        if (c.mesh.position.z > CITY_BOUND) c.mesh.position.z = -CITY_BOUND;
-        if (c.mesh.position.z < -CITY_BOUND) c.mesh.position.z = CITY_BOUND;
+        c.mesh.rotation.y = Math.atan2(dx, dz);
+        c.mesh.position.x += (dx / dist) * c.speed * dt;
+        c.mesh.position.z += (dz / dist) * c.speed * dt;
       }
 
-      const dx = c.mesh.position.x - playerPos.x;
-      const dz = c.mesh.position.z - playerPos.z;
-      if (dx * dx + dz * dz < 6.5) {
+      const pdx = c.mesh.position.x - playerPos.x;
+      const pdz = c.mesh.position.z - playerPos.z;
+      if (pdx * pdx + pdz * pdz < 6.5) {
         onHitTraffic();
-        c.mesh.position.x += dx * 0.4;
-        c.mesh.position.z += dz * 0.4;
+        c.mesh.position.x += pdx * 0.4;
+        c.mesh.position.z += pdz * 0.4;
       }
     }
 
@@ -102,10 +96,6 @@ export class TrafficManager {
           p.mesh.position.x = res.x;
           p.mesh.position.z = res.z;
         }
-      } else {
-        p.mesh.position.z += 11 * dt;
-        p.mesh.rotation.y = 0;
-        if (p.mesh.position.z > CITY_BOUND) p.mesh.position.z = -CITY_BOUND;
       }
     }
   }

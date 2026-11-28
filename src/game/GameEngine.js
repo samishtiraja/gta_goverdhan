@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { createWorld, CITY_BOUND, ROAD_COORDS } from './world.js';
+import govardhanMap from '../data/govardhanMap.json';
+import { createWorld, CITY_BOUND } from './world.js';
 import { Player } from './player.js';
 import { Vehicle, spawnParkedVehicles } from './vehicles.js';
 import { TrafficManager } from './traffic.js';
@@ -56,8 +57,18 @@ export class GameEngine {
 
     this.player = new Player(this.scene);
     this.vehicles = spawnParkedVehicles(this.scene);
+    if (govardhanMap.spawn) {
+      this.player.group.position.set(govardhanMap.spawn.x, 0, govardhanMap.spawn.z);
+      this.vehicles.forEach((v, i) => {
+        v.mesh.position.set(
+          govardhanMap.spawn.x + (i - 2) * 5,
+          0,
+          govardhanMap.spawn.z + (i % 2 === 0 ? 5 : -5)
+        );
+      });
+    }
     this.traffic = new TrafficManager(this.scene);
-    this.missions = new MissionManager(this.scene);
+    this.missions = new MissionManager(this.scene, this.landmarks);
 
     // 3D GPS Navigation Highlight Group
     this.gpsGroup = new THREE.Group();
@@ -152,8 +163,8 @@ export class GameEngine {
   start() {
     sound.init();
     this.started = true;
-    sound.speak('देसी नगर में आपका स्वागत है');
-    this.callbacks.onToast('देसी नगर में आपका स्वागत है! 🇮🇳');
+    sound.speak('गोवर्धन मथुरा में आपका स्वागत है');
+    this.callbacks.onToast('गोवर्धन, मथुरा में आपका स्वागत है! 🇮🇳');
   }
 
   setPaused(paused) {
@@ -351,14 +362,34 @@ export class GameEngine {
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(0, 0, w, h);
 
-    // Draw roads relative to player
-    ctx.fillStyle = '#475569';
-    ROAD_COORDS.forEach((rc) => {
-      const rx = cx + (rc - activePos.x) * scale;
-      const ry = cy + (rc - activePos.z) * scale;
-      ctx.fillRect(0, ry - 4, w, 8);
-      ctx.fillRect(rx - 4, 0, 8, h);
-    });
+    // Draw Govardhan water kunds on Minimap
+    ctx.fillStyle = '#0ea5e9';
+    for (const water of govardhanMap.waters || []) {
+      if (water.points.length < 3) continue;
+      ctx.beginPath();
+      water.points.forEach((pt, idx) => {
+        const wx = cx + (pt.x - activePos.x) * scale;
+        const wy = cy + (pt.z - activePos.z) * scale;
+        if (idx === 0) ctx.moveTo(wx, wy);
+        else ctx.lineTo(wx, wy);
+      });
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Draw Govardhan roads relative to player
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 3;
+    for (const r of govardhanMap.roads) {
+      ctx.beginPath();
+      r.points.forEach((pt, idx) => {
+        const rx = cx + (pt.x - activePos.x) * scale;
+        const ry = cy + (pt.z - activePos.z) * scale;
+        if (idx === 0) ctx.moveTo(rx, ry);
+        else ctx.lineTo(rx, ry);
+      });
+      ctx.stroke();
+    }
 
     // Draw parked vehicles
     ctx.fillStyle = '#facc15';

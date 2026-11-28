@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { X, MapPin, Navigation, Trash2 } from 'lucide-react';
-import { CITY_BOUND, ROAD_COORDS } from '../game/world.js';
+import govardhanMap from '../data/govardhanMap.json';
+import { CITY_BOUND } from '../game/world.js';
 import { computeRoadPath } from '../game/gps.js';
 
 export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, onClearWaypoint }) {
@@ -28,20 +29,31 @@ export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, 
     ctx.lineWidth = 2;
     ctx.strokeRect(pad, pad, drawSize, drawSize);
 
-    // Roads
-    ctx.fillStyle = '#334155';
-    ROAD_COORDS.forEach((rc) => {
-      const rx = toX(rc);
-      const ry = toY(rc);
-      ctx.fillRect(pad, ry - 3, drawSize, 6);
-      ctx.fillRect(rx - 3, pad, 6, drawSize);
-    });
+    // Water Kunds (Mansi Ganga, etc.)
+    ctx.fillStyle = '#0ea5e9';
+    for (const water of govardhanMap.waters || []) {
+      if (water.points.length < 3) continue;
+      ctx.beginPath();
+      water.points.forEach((pt, idx) => {
+        if (idx === 0) ctx.moveTo(toX(pt.x), toY(pt.z));
+        else ctx.lineTo(toX(pt.x), toY(pt.z));
+      });
+      ctx.closePath();
+      ctx.fill();
+    }
 
-    // Center Chauk
-    ctx.fillStyle = '#d97706';
-    ctx.beginPath();
-    ctx.arc(toX(0), toY(0), 6, 0, Math.PI * 2);
-    ctx.fill();
+    // Real Govardhan Roads
+    ctx.strokeStyle = '#475569';
+    ctx.lineCap = 'round';
+    for (const r of govardhanMap.roads) {
+      ctx.lineWidth = Math.max(1.5, r.width * scale * 0.9);
+      ctx.beginPath();
+      r.points.forEach((pt, idx) => {
+        if (idx === 0) ctx.moveTo(toX(pt.x), toY(pt.z));
+        else ctx.lineTo(toX(pt.x), toY(pt.z));
+      });
+      ctx.stroke();
+    }
 
     // Parked Vehicles
     ctx.fillStyle = '#facc15';
@@ -183,7 +195,7 @@ export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, 
         <div className="garage-header">
           <div>
             <h2>
-              <MapPin size={22} /> देसी नगर — पूरा मैप (रास्ता चुनने के लिए क्लिक करें)
+              <MapPin size={22} /> गोवर्धन, मथुरा — पूरा मैप (रास्ता चुनने के लिए क्लिक करें)
             </h2>
             <p>
               <Navigation size={13} className="inline-icon" /> मिशन:{' '}

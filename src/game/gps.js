@@ -1,48 +1,75 @@
-import { ROAD_COORDS } from './world.js';
+import govardhanMap from '../data/govardhanMap.json';
 
-function nearestRoadCoord(val) {
-  let best = ROAD_COORDS[0];
-  let minDist = Math.abs(val - best);
-  for (const rc of ROAD_COORDS) {
-    const d = Math.abs(val - rc);
-    if (d < minDist) {
-      minDist = d;
-      best = rc;
+const graphNodes = govardhanMap.graphNodes || {};
+
+function findNearestGraphNode(x, z) {
+  let best = null;
+  let minDistSq = Infinity;
+  for (const key in graphNodes) {
+    const node = graphNodes[key];
+    const dx = node.x - x;
+    const dz = node.z - z;
+    const d2 = dx * dx + dz * dz;
+    if (d2 < minDistSq) {
+      minDistSq = d2;
+      best = node;
     }
   }
   return best;
 }
 
-export function computeRoadPath(px, pz, tx, tz) {
-  const startRoadX = nearestRoadCoord(px);
-  const startRoadZ = nearestRoadCoord(pz);
-  const endRoadX = nearestRoadCoord(tx);
-  const endRoadZ = nearestRoadCoord(tz);
+function dijkstraPath(startNode, endNode) {
+  const dist = new Map();
+  const prev = new Map();
+  const visited = new Set();
+  const queue = [{ id: startNode.id, d: 0 }];
+  dist.set(startNode.id, 0);
 
-  const rawPoints = [{ x: px, z: pz }];
+  while (queue.length > 0) {
+    queue.sort((a, b) => a.d - b.d);
+    const curr = queue.shift();
+    if (visited.has(curr.id)) continue;
+    visited.add(curr.id);
 
-  // Snap onto nearest road
-  if (Math.abs(px - startRoadX) < Math.abs(pz - startRoadZ)) {
-    rawPoints.push({ x: startRoadX, z: pz });
-    rawPoints.push({ x: startRoadX, z: endRoadZ });
-    rawPoints.push({ x: endRoadX, z: endRoadZ });
-  } else {
-    rawPoints.push({ x: px, z: startRoadZ });
-    rawPoints.push({ x: endRoadX, z: startRoadZ });
-    rawPoints.push({ x: endRoadX, z: endRoadZ });
-  }
+    if (curr.id === endNode.id) break;
 
-  rawPoints.push({ x: tx, z: tz });
+    const node = graphNodes[curr.id];
+    if (!node) continue;
 
-  // Deduplicate points that are very close
-  const clean = [rawPoints[0]];
-  for (let i = 1; i < rawPoints.length; i++) {
-    const prev = clean[clean.length - 1];
-    const curr = rawPoints[i];
-    if (Math.hypot(curr.x - prev.x, curr.z - prev.z) > 2.5) {
-      clean.push(curr);
+    for (const [toId, edgeDist] of node.n) {
+      if (visited.has(toId)) continue;
+      const alt = curr.d + edgeDist;
+      if (alt < (dist.get(toId) ?? Infinity)) {
+        dist.set(toId, alt);
+        prev.set(toId, curr.id);
+        queue.push({ id: toId, d: alt });
+      }
     }
   }
-  if (clean.length === 1) clean.push({ x: tx, z: tz });
-  return clean;
+
+  if (!prev.has(endNode.id) && startNode.id !== endNode.id) {
+    return null;
+  }
+
+  const path = [];
+  let trace = endNode.id;
+  while (trace !== undefined) {
+    const n = graphNodes[trace];
+    if (n) path.push({ x: n.x, z: n.z });
+    trace = prev.get(trace);
+  }
+  path.reverse();
+  return path;
+}
+
+export function computeRoadPath(px, pz, tx, tz) {
+  const startNode = findNearestGraphNode(px, pz);
+  const endNode = findNearestGraphNode(tx, tz);
+  if (startNode && endNode) {
+    const roadPts = dijkstraPath(startNode, endNode);
+    if (roadPts && roadPts.length > 0) {
+      return [{ x: px, z: pz }, ...roadPts, { x: tx, z: tz }];
+    }
+  }
+  return [{ x: px, z: pz }, { x: tx, z: tz }];
 }

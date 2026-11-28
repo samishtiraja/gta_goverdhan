@@ -1,11 +1,10 @@
 import * as THREE from 'three';
+import govardhanMap from '../data/govardhanMap.json';
 
-// 2100m x 2100m (~20.8x area of previous 460m x 460m map)
-export const CITY_BOUND = 1050;
-export const ROAD_COORDS = [-900, -720, -540, -360, -180, 0, 180, 360, 540, 720, 900];
-export const ROAD_WIDTH = 16;
+export const CITY_BOUND = govardhanMap.bound || 1180;
+export const ROAD_COORDS = [];
 
-function makeSignTexture(text, bgColor = '#ff9933', textColor = '#111111') {
+function makeSignTexture(text, bgColor = '#fde047', textColor = '#111111') {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 128;
@@ -19,14 +18,48 @@ function makeSignTexture(text, bgColor = '#ff9933', textColor = '#111111') {
   ctx.strokeRect(6, 6, canvas.width - 12, canvas.height - 12);
 
   ctx.fillStyle = textColor;
-  ctx.font = 'bold 40px "Segoe UI", sans-serif';
+  ctx.font = 'bold 34px "Segoe UI", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+  ctx.fillText(text.slice(0, 24), canvas.width / 2, canvas.height / 2);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+function addStuntRampToScene(scene, ramps, x, z, width, length, height, rotY = 0) {
+  const rampLen = Math.hypot(length, height);
+  const angle = Math.atan2(height, length);
+
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+  group.rotation.y = rotY;
+
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(width, 0.3, rampLen),
+    new THREE.MeshLambertMaterial({ color: 0xf97316 })
+  );
+  const stripe = new THREE.Mesh(
+    new THREE.BoxGeometry(width * 0.85, 0.32, rampLen * 0.85),
+    new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+  );
+  mesh.add(stripe);
+  mesh.position.set(0, height / 2, 0);
+  mesh.rotation.x = -angle;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  group.add(mesh);
+
+  const sup = new THREE.Mesh(
+    new THREE.BoxGeometry(width, height, 0.7),
+    new THREE.MeshLambertMaterial({ color: 0x334155 })
+  );
+  sup.position.set(0, height / 2, length / 2 - 0.35);
+  group.add(sup);
+
+  scene.add(group);
+  ramps.push({ x, z, width, length, height, rotY });
 }
 
 export function createWorld(scene) {
@@ -34,312 +67,184 @@ export function createWorld(scene) {
   const ramps = [];
   const landmarks = [];
 
-  const totalSize = CITY_BOUND * 2 + 200;
-
-  // Ground
+  const totalSize = CITY_BOUND * 2 + 400;
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(totalSize + 300, totalSize + 300),
-    new THREE.MeshLambertMaterial({ color: 0x4b7f3c })
+    new THREE.PlaneGeometry(totalSize, totalSize),
+    new THREE.MeshLambertMaterial({ color: 0x557e46 })
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
 
-  // Boundary walls
-  const boundaryMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
-  const wallLen = CITY_BOUND * 2 + 24;
-  [
-    { x: 0, z: -CITY_BOUND - 8, w: wallLen, d: 6 },
-    { x: 0, z: CITY_BOUND + 8, w: wallLen, d: 6 },
-    { x: -CITY_BOUND - 8, z: 0, w: 6, d: wallLen },
-    { x: CITY_BOUND + 8, z: 0, w: 6, d: wallLen },
-  ].forEach((wc) => {
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(wc.w, 8, wc.d), boundaryMat);
-    wall.position.set(wc.x, 4, wc.z);
-    scene.add(wall);
-  });
+  // Water Bodies (Kunds / Mansi Ganga in Govardhan)
+  const waterMat = new THREE.MeshLambertMaterial({ color: 0x0ea5e9 });
+  for (const w of govardhanMap.waters || []) {
+    if (w.points.length < 3) continue;
+    const shape = new THREE.Shape();
+    shape.moveTo(w.points[0].x, -w.points[0].z);
+    for (let i = 1; i < w.points.length; i++) {
+      shape.lineTo(w.points[i].x, -w.points[i].z);
+    }
+    shape.closePath();
+    const geo = new THREE.ShapeGeometry(shape);
+    geo.rotateX(-Math.PI / 2);
+    const mesh = new THREE.Mesh(geo, waterMat);
+    mesh.position.y = 0.03;
+    scene.add(mesh);
 
-  // Roads & Sidewalks (11x11 Highway & City Grid)
+    if (w.name) {
+      landmarks.push({ name: `💧 ${w.name}`, x: w.points[0].x, z: w.points[0].z });
+    }
+  }
+
+  // Parks
+  const parkMat = new THREE.MeshLambertMaterial({ color: 0x22c55e });
+  for (const park of govardhanMap.parks || []) {
+    if (park.points.length < 3) continue;
+    const shape = new THREE.Shape();
+    shape.moveTo(park.points[0].x, -park.points[0].z);
+    for (let i = 1; i < park.points.length; i++) {
+      shape.lineTo(park.points[i].x, -park.points[i].z);
+    }
+    shape.closePath();
+    const geo = new THREE.ShapeGeometry(shape);
+    geo.rotateX(-Math.PI / 2);
+    const mesh = new THREE.Mesh(geo, parkMat);
+    mesh.position.y = 0.04;
+    scene.add(mesh);
+  }
+
+  // Real Govardhan Roads (496 roads)
   const roadMat = new THREE.MeshLambertMaterial({ color: 0x2b2d42 });
   const sidewalkMat = new THREE.MeshLambertMaterial({ color: 0x9ca3af });
-  const roadSpan = CITY_BOUND * 2 + 16;
+  const lineMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
 
-  ROAD_COORDS.forEach((coord) => {
-    const swH = new THREE.Mesh(new THREE.BoxGeometry(roadSpan, 0.12, ROAD_WIDTH + 5), sidewalkMat);
-    swH.position.set(0, 0.06, coord);
-    swH.receiveShadow = true;
-    scene.add(swH);
+  for (const road of govardhanMap.roads) {
+    for (let i = 0; i < road.points.length - 1; i++) {
+      const a = road.points[i];
+      const b = road.points[i + 1];
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const len = Math.hypot(dx, dz);
+      if (len < 0.5) continue;
 
-    const rH = new THREE.Mesh(new THREE.BoxGeometry(roadSpan, 0.16, ROAD_WIDTH), roadMat);
-    rH.position.set(0, 0.08, coord);
-    rH.receiveShadow = true;
-    scene.add(rH);
+      const angle = Math.atan2(dx, dz);
+      const mx = (a.x + b.x) / 2;
+      const mz = (a.z + b.z) / 2;
 
-    const swV = new THREE.Mesh(new THREE.BoxGeometry(ROAD_WIDTH + 5, 0.12, roadSpan), sidewalkMat);
-    swV.position.set(coord, 0.06, 0);
-    swV.receiveShadow = true;
-    scene.add(swV);
+      const swMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(road.width + 2.6, 0.1, len + road.width * 0.6),
+        sidewalkMat
+      );
+      swMesh.position.set(mx, 0.05, mz);
+      swMesh.rotation.y = angle;
+      swMesh.receiveShadow = true;
+      scene.add(swMesh);
 
-    const rV = new THREE.Mesh(new THREE.BoxGeometry(ROAD_WIDTH, 0.16, roadSpan), roadMat);
-    rV.position.set(coord, 0.08, 0);
-    rV.receiveShadow = true;
-    scene.add(rV);
-  });
+      const rMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(road.width, 0.16, len + road.width * 0.5),
+        roadMat
+      );
+      rMesh.position.set(mx, 0.08, mz);
+      rMesh.rotation.y = angle;
+      rMesh.receiveShadow = true;
+      scene.add(rMesh);
 
-  // Instanced dashed center lines for high FPS
-  const dashPositions = [];
-  ROAD_COORDS.forEach((coord) => {
-    for (let p = -CITY_BOUND + 15; p <= CITY_BOUND - 15; p += 18) {
-      if (ROAD_COORDS.some((rc) => Math.abs(p - rc) < 12)) continue;
-      dashPositions.push({ x: p, z: coord, rotY: 0 });
-      dashPositions.push({ x: coord, z: p, rotY: Math.PI / 2 });
+      if (road.width >= 9 && len > 10) {
+        const dash = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.18, len * 0.65), lineMat);
+        dash.position.set(mx, 0.09, mz);
+        dash.rotation.y = angle;
+        scene.add(dash);
+      }
     }
-  });
-  const dashInst = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(7, 0.19, 0.4),
-    new THREE.MeshBasicMaterial({ color: 0xfbbf24 }),
-    dashPositions.length
-  );
-  const dummy = new THREE.Object3D();
-  dashPositions.forEach((d, idx) => {
-    dummy.position.set(d.x, 0.09, d.z);
-    dummy.rotation.set(0, d.rotY, 0);
-    dummy.scale.set(1, 1, 1);
-    dummy.updateMatrix();
-    dashInst.setMatrixAt(idx, dummy.matrix);
-  });
-  scene.add(dashInst);
+  }
 
-  // Central Chauk (Roundabout Monument at 0,0)
-  const chaukBase = new THREE.Mesh(
-    new THREE.CylinderGeometry(4.5, 5.0, 0.7, 24),
-    new THREE.MeshLambertMaterial({ color: 0xd97706 })
-  );
-  chaukBase.position.set(0, 0.35, 0);
-  chaukBase.castShadow = true;
-  chaukBase.receiveShadow = true;
-  scene.add(chaukBase);
+  // Real Govardhan Buildings
+  const bldgColors = [0xfef3c7, 0xe2e8f0, 0xfde68a, 0xdbeafe, 0xfecdd3, 0xfed7aa, 0xd1fae5];
+  (govardhanMap.buildings || []).forEach((b, idx) => {
+    if (b.points.length < 3) return;
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    const shape = new THREE.Shape();
 
-  const pillar = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.45, 0.75, 6.0, 12),
-    new THREE.MeshLambertMaterial({ color: 0xfef3c7 })
-  );
-  pillar.position.set(0, 3.4, 0);
-  pillar.castShadow = true;
-  scene.add(pillar);
+    b.points.forEach((p, i) => {
+      minX = Math.min(minX, p.x);
+      maxX = Math.max(maxX, p.x);
+      minZ = Math.min(minZ, p.z);
+      maxZ = Math.max(maxZ, p.z);
+      if (i === 0) shape.moveTo(p.x, -p.z);
+      else shape.lineTo(p.x, -p.z);
+    });
+    shape.closePath();
 
-  [0xff9933, 0xffffff, 0x138808].forEach((col, i) => {
-    const stripe = new THREE.Mesh(
-      new THREE.BoxGeometry(2.4, 0.5, 0.12),
-      new THREE.MeshLambertMaterial({ color: col })
-    );
-    stripe.position.set(1.3, 6.0 - i * 0.5, 0);
-    scene.add(stripe);
-  });
-  colliders.push({ minX: -4.5, maxX: 4.5, minZ: -4.5, maxZ: 4.5 });
-
-  // --- Stunt Ramps across the 20x City ---
-  function addStuntRamp(x, z, width, length, height, dir = 'z+') {
-    const rampLen = Math.hypot(length, height);
-    const angle = Math.atan2(height, length);
-
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(width, 0.3, rampLen),
-      new THREE.MeshLambertMaterial({ color: 0xf97316 })
-    );
-    const stripe = new THREE.Mesh(
-      new THREE.BoxGeometry(width * 0.85, 0.32, rampLen * 0.85),
-      new THREE.MeshBasicMaterial({ color: 0xfacc15 })
-    );
-    mesh.add(stripe);
-
-    if (dir === 'z+') {
-      mesh.position.set(x, height / 2, z);
-      mesh.rotation.x = -angle;
-    } else {
-      mesh.geometry = new THREE.BoxGeometry(rampLen, 0.3, width);
-      stripe.geometry = new THREE.BoxGeometry(rampLen * 0.85, 0.32, width * 0.85);
-      mesh.position.set(x, height / 2, z);
-      mesh.rotation.z = angle;
-    }
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: b.height, bevelEnabled: false });
+    geo.rotateX(-Math.PI / 2);
+    const mat = new THREE.MeshLambertMaterial({ color: bldgColors[idx % bldgColors.length] });
+    const mesh = new THREE.Mesh(geo, mat);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     scene.add(mesh);
 
-    const sup = new THREE.Mesh(
-      new THREE.BoxGeometry(dir === 'z+' ? width : 0.7, height, dir === 'z+' ? 0.7 : width),
-      new THREE.MeshLambertMaterial({ color: 0x334155 })
-    );
-    if (dir === 'z+') sup.position.set(x, height / 2, z + length / 2 - 0.35);
-    else sup.position.set(x + length / 2 - 0.35, height / 2, z);
-    scene.add(sup);
+    colliders.push({ minX, maxX, minZ, maxZ });
+  });
 
-    ramps.push({ x, z, width, length, height, dir });
+  // POIs from OSM
+  (govardhanMap.pois || []).forEach((poi) => {
+    const label = `📍 ${poi.name}`;
+    landmarks.push({ name: label, x: poi.x, z: poi.z });
+  });
+
+  // Extract unique named roads as additional Govardhan Landmarks for Missions & Map
+  const seenRoadNames = new Set();
+  for (const r of govardhanMap.roads) {
+    if (landmarks.length >= 14) break;
+    const rawName = r.name || '';
+    if (
+      !rawName ||
+      ['residential', 'unclassified', 'service', 'tertiary', 'secondary', 'primary', 'trunk'].includes(
+        rawName
+      ) ||
+      seenRoadNames.has(rawName)
+    ) {
+      continue;
+    }
+    seenRoadNames.add(rawName);
+    const pt = r.points[Math.floor(r.points.length / 2)];
+    landmarks.push({ name: `🛣️ ${rawName}`, x: pt.x, z: pt.z });
   }
 
-  [
-    [0, 45, 6, 10, 3.0, 'z+'],
-    [45, 0, 6, 10, 3.0, 'x+'],
-    [-180, -90, 6, 11, 3.5, 'z+'],
-    [180, 90, 6, 11, 3.5, 'z+'],
-    [360, -270, 6.5, 12, 4.0, 'z+'],
-    [-360, 270, 6.5, 12, 4.0, 'z+'],
-    [-270, 360, 6.5, 12, 3.8, 'x+'],
-    [270, -360, 6.5, 12, 3.8, 'x+'],
-    [540, 90, 6.5, 12, 4.2, 'z+'],
-    [-540, -90, 6.5, 12, 4.2, 'z+'],
-    [720, -450, 7, 13, 4.5, 'z+'],
-    [-720, 450, 7, 13, 4.5, 'z+'],
-    [0, 630, 7, 13, 4.5, 'z+'],
-    [630, 0, 7, 13, 4.5, 'x+'],
-  ].forEach(([x, z, w, l, h, dir]) => addStuntRamp(x, z, w, l, h, dir));
-
-  // Helper for Hero Landmarks
-  function addLandmark(x, z, w, h, d, color, label, labelBg = '#ff9933', addTank = true) {
-    const bldg = new THREE.Mesh(
-      new THREE.BoxGeometry(w, h, d),
-      new THREE.MeshLambertMaterial({ color })
-    );
-    bldg.position.set(x, h / 2, z);
-    bldg.castShadow = true;
-    bldg.receiveShadow = true;
-    scene.add(bldg);
-
-    const winMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-    const rows = Math.max(1, Math.floor(h / 4.5));
-    for (let r = 0; r < rows; r++) {
-      const wy = 2.8 + r * 4;
-      if (wy > h - 1.5) break;
-      const win = new THREE.Mesh(new THREE.BoxGeometry(w * 0.65, 1.3, d + 0.2), winMat);
-      win.position.set(x, wy, z);
-      scene.add(win);
-    }
-
-    if (addTank) {
-      const tank = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.1, 1.1, 1.8, 12),
-        new THREE.MeshLambertMaterial({ color: 0x111827 })
-      );
-      tank.position.set(x + w * 0.2, h + 0.9, z + d * 0.2);
-      scene.add(tank);
-    }
-
-    const tex = makeSignTexture(label, labelBg, '#111111');
+  // Create 3D signboards for landmarks
+  landmarks.forEach((lm) => {
+    const tex = makeSignTexture(lm.name, '#fde047', '#111111');
     const sign = new THREE.Mesh(
-      new THREE.BoxGeometry(Math.min(w, 16), 3.0, 0.35),
+      new THREE.BoxGeometry(8, 2.2, 0.3),
       new THREE.MeshBasicMaterial({ map: tex })
     );
-    sign.position.set(x, Math.min(h - 1, 5.2), z + d / 2 + 0.25);
+    sign.position.set(lm.x, 4.5, lm.z);
     scene.add(sign);
-    landmarks.push({ name: label, x, z: z + d / 2 + 6 });
 
-    colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
-  }
+    const post = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.18, 4.5, 8),
+      new THREE.MeshLambertMaterial({ color: 0x334155 })
+    );
+    post.position.set(lm.x, 2.25, lm.z);
+    scene.add(post);
+  });
 
-  // 12 Major Indian Landmarks spread across the 2.1km x 2.1km city
-  addLandmark(-45, -45, 18, 7, 14, 0xf59e0b, '☕ राजू चाय टपरी', '#fde047', false);
-  addLandmark(45, -45, 20, 8, 14, 0x10b981, '🍛 अपना देसी ढाबा', '#fb923c', true);
-  addLandmark(-45, 45, 18, 8, 14, 0xe2e8f0, '🚓 पुलिस चौकी', '#60a5fa', true);
-  addLandmark(45, 45, 18, 7, 14, 0xef4444, '⛽ भारत पेट्रोल पंप', '#facc15', false);
-
-  addLandmark(270, -270, 32, 24, 24, 0x8b5cf6, '🏬 देसी मेगा मॉल', '#f472b6', true);
-  addLandmark(-270, 270, 30, 12, 22, 0xfacc15, '🏫 सिटी स्कूल', '#fde047', true);
-  addLandmark(-270, -270, 28, 18, 22, 0xf8fafc, '🏥 सिटी हॉस्पिटल', '#f87171', true);
-  addLandmark(450, -90, 28, 11, 36, 0xd97706, '🚂 रेलवे स्टेशन', '#fb923c', false);
-  addLandmark(270, 270, 26, 9, 22, 0x22c55e, '🌳 नेहरू पार्क', '#86efac', false);
-  addLandmark(-630, 90, 40, 16, 40, 0x0284c7, '🏏 क्रिकेट स्टेडियम', '#38bdf8', false);
-  addLandmark(630, 630, 44, 14, 34, 0x64748b, '✈️ देसी एयरपोर्ट', '#e2e8f0', false);
-  addLandmark(-630, -630, 36, 20, 30, 0xb91c1c, '🏰 लाल किला पैलेस', '#fca5a5', false);
-
-  // Procedural City Blocks using InstancedMesh for smooth 60fps
-  const blockCenters = [-810, -630, -450, -270, -90, 90, 270, 450, 630, 810];
-  const bldgConfigs = [];
-  const palette = [
-    new THREE.Color(0xfb7185),
-    new THREE.Color(0x38bdf8),
-    new THREE.Color(0xfbbf24),
-    new THREE.Color(0x34d399),
-    new THREE.Color(0xa78bfa),
-    new THREE.Color(0xf97316),
-    new THREE.Color(0x2dd4bf),
-    new THREE.Color(0x60a5fa),
-    new THREE.Color(0xe07a5f),
-  ];
-
-  let idx = 0;
-  for (const bx of blockCenters) {
-    for (const bz of blockCenters) {
-      // Skip blocks occupied by main landmarks
-      if (landmarks.some((lm) => Math.abs(lm.x - bx) < 60 && Math.abs(lm.z - bz) < 60)) {
-        continue;
-      }
-      // Put 2 buildings per block for dense city feel
-      for (let sub = 0; sub < 2; sub++) {
-        const ox = sub === 0 ? -36 : 36;
-        const oz = sub === 0 ? -32 : 32;
-        const x = bx + ox;
-        const z = bz + oz;
-        const w = 22 + (idx % 4) * 5;
-        const d = 22 + ((idx + 2) % 4) * 5;
-        const h = 14 + (idx % 6) * 6;
-        bldgConfigs.push({ x, z, w, h, d, color: palette[idx % palette.length] });
-        colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
-        idx++;
+  // Add 6 Stunt Ramps on wide straight roads in Govardhan
+  let rampsAdded = 0;
+  for (const road of govardhanMap.roads) {
+    if (rampsAdded >= 6) break;
+    if (road.width >= 9 && road.points.length >= 2) {
+      const a = road.points[0];
+      const b = road.points[1];
+      const len = Math.hypot(b.x - a.x, b.z - a.z);
+      if (len > 30) {
+        const angle = Math.atan2(b.x - a.x, b.z - a.z);
+        addStuntRampToScene(scene, ramps, (a.x + b.x) / 2, (a.z + b.z) / 2, 5.5, 10, 3.0, angle);
+        rampsAdded++;
       }
     }
   }
-
-  const bldgInst = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(1, 1, 1),
-    new THREE.MeshLambertMaterial({ color: 0xffffff }),
-    bldgConfigs.length
-  );
-  bldgInst.castShadow = true;
-  bldgInst.receiveShadow = true;
-
-  bldgConfigs.forEach((b, i) => {
-    dummy.position.set(b.x, b.h / 2, b.z);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.set(b.w, b.h, b.d);
-    dummy.updateMatrix();
-    bldgInst.setMatrixAt(i, dummy.matrix);
-    bldgInst.setColorAt(i, b.color);
-  });
-  scene.add(bldgInst);
-
-  // Instanced Trees across blocks
-  const treeCoords = [];
-  for (let x = -870; x <= 870; x += 180) {
-    for (let z = -870; z <= 870; z += 180) {
-      const tx = x + 32;
-      const tz = z - 32;
-      treeCoords.push([tx, tz]);
-      colliders.push({ minX: tx - 0.8, maxX: tx + 0.8, minZ: tz - 0.8, maxZ: tz + 0.8 });
-    }
-  }
-
-  const trunkInst = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.4, 0.5, 3, 7),
-    new THREE.MeshLambertMaterial({ color: 0x78350f }),
-    treeCoords.length
-  );
-  const crownInst = new THREE.InstancedMesh(
-    new THREE.DodecahedronGeometry(2.5),
-    new THREE.MeshLambertMaterial({ color: 0x15803d }),
-    treeCoords.length
-  );
-  treeCoords.forEach(([tx, tz], i) => {
-    dummy.position.set(tx, 1.5, tz);
-    dummy.scale.set(1, 1, 1);
-    dummy.updateMatrix();
-    trunkInst.setMatrixAt(i, dummy.matrix);
-
-    dummy.position.set(tx, 4.2, tz);
-    dummy.updateMatrix();
-    crownInst.setMatrixAt(i, dummy.matrix);
-  });
-  scene.add(trunkInst);
-  scene.add(crownInst);
 
   return { colliders, ramps, landmarks };
 }
@@ -347,16 +252,16 @@ export function createWorld(scene) {
 export function getGroundHeight(x, z, ramps) {
   let maxY = 0;
   for (const r of ramps) {
-    if (r.dir === 'z+') {
-      if (Math.abs(x - r.x) <= r.width / 2 && Math.abs(z - r.z) <= r.length / 2) {
-        const t = (z - (r.z - r.length / 2)) / r.length;
-        maxY = Math.max(maxY, t * r.height);
-      }
-    } else if (r.dir === 'x+') {
-      if (Math.abs(z - r.z) <= r.width / 2 && Math.abs(x - r.x) <= r.length / 2) {
-        const t = (x - (r.x - r.length / 2)) / r.length;
-        maxY = Math.max(maxY, t * r.height);
-      }
+    const dx = x - r.x;
+    const dz = z - r.z;
+    const cos = Math.cos(-r.rotY);
+    const sin = Math.sin(-r.rotY);
+    const lx = dx * cos - dz * sin;
+    const lz = dx * sin + dz * cos;
+
+    if (Math.abs(lx) <= r.width / 2 && Math.abs(lz) <= r.length / 2) {
+      const t = (lz + r.length / 2) / r.length;
+      maxY = Math.max(maxY, t * r.height);
     }
   }
   return maxY;

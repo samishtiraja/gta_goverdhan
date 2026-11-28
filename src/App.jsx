@@ -178,12 +178,12 @@ export default function App() {
       {!started && (
         <div className="overlay">
           <div className="start-card">
-            <div className="badge">🇮🇳 REACT 3D EDITION • PHASE 1 & 2</div>
+            <div className="badge">🇮🇳 GOVARDHAN EDITION • MATHURA</div>
             <h1>
               GTA <span>INDIA</span>
             </h1>
             <p className="subtitle">
-              स्टंट रैंप्स, देसी गैरेज, बुलेट बाइक, थार SUV और ओपन-वर्ल्ड शहर!
+              गोवर्धन, मथुरा की असली सड़कों पर ऑटो, बुलेट और थार चलाएं!
             </p>
 
             <div className="controls-grid">
@@ -225,7 +225,7 @@ export default function App() {
         <div className="hud">
           <div className="hud-top-left">
             <div className="panel location-panel">
-              <div className="loc-title">📍 देसी नगर (Desi Nagar)</div>
+              <div className="loc-title">📍 गोवर्धन, मथुरा (Govardhan)</div>
               <div className="mission-box">मिशन: हरी रोशनी तक जाएं — {missionName}</div>
               {activeWaypoint && (
                 <div className="gps-hud-line">

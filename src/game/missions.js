@@ -1,27 +1,22 @@
 import * as THREE from 'three';
+import govardhanMap from '../data/govardhanMap.json';
 import { sound } from './audio.js';
 
-const MISSION_SPOTS = [
-  { name: 'राजू चाय टपरी (Chai Tapri)', x: -45, z: -30 },
-  { name: 'अपना देसी ढाबा (Desi Dhaba)', x: 45, z: -30 },
-  { name: 'पुलिस चौकी (Police Chowki)', x: -45, z: 60 },
-  { name: 'भारत पेट्रोल पंप (Petrol Pump)', x: 45, z: 60 },
-  { name: 'देसी चौक (Central Chauk)', x: 0, z: 12 },
-  { name: 'देसी मेगा मॉल (Mega Mall)', x: 270, z: -250 },
-  { name: 'सिटी स्कूल (City School)', x: -270, z: 290 },
-  { name: 'सिटी हॉस्पिटल (Hospital)', x: -270, z: -250 },
-  { name: 'रेलवे स्टेशन (Railway Station)', x: 450, z: -65 },
-  { name: 'नेहरू पार्क (Nehru Park)', x: 270, z: 290 },
-  { name: 'क्रिकेट स्टेडियम (Stadium)', x: -630, z: 118 },
-  { name: 'देसी एयरपोर्ट (Airport)', x: 630, z: 655 },
-  { name: 'लाल किला पैलेस (Red Fort)', x: -630, z: -608 },
-];
-
 export class MissionManager {
-  constructor(scene) {
+  constructor(scene, landmarks = []) {
     this.scene = scene;
     this.coins = [];
     this.currentIdx = 0;
+
+    if (landmarks.length >= 2) {
+      this.spots = landmarks.map((l) => ({ name: l.name, x: l.x, z: l.z }));
+    } else {
+      this.spots = govardhanMap.roads.slice(0, 10).map((r, i) => ({
+        name: r.name && r.name !== r.type ? r.name : `गोवर्धन चौक #${i + 1}`,
+        x: r.points[0].x,
+        z: r.points[0].z,
+      }));
+    }
 
     const coinGeo = new THREE.CylinderGeometry(0.85, 0.85, 0.22, 16);
     coinGeo.rotateX(Math.PI / 2);
@@ -31,17 +26,12 @@ export class MissionManager {
       emissiveIntensity: 0.45,
     });
 
-    // Spread 60 coins across the 2.1km x 2.1km road grid
     const coinCoords = [];
-    const roadMarks = [-720, -540, -360, -180, 0, 180, 360, 540, 720];
-    roadMarks.forEach((r, i) => {
-      coinCoords.push([r, (i % 2 === 0 ? 90 : -90)]);
-      coinCoords.push([(i % 2 === 0 ? -90 : 90), r]);
-      coinCoords.push([r, (i % 3 === 0 ? 450 : -450)]);
-      coinCoords.push([(i % 3 === 0 ? -450 : 450), r]);
-    });
-    // Extra coins near center
-    coinCoords.push([0, 30], [0, -30], [30, 0], [-30, 0], [90, 0], [-90, 0]);
+    const step = Math.max(1, Math.floor(govardhanMap.roads.length / 45));
+    for (let i = 0; i < govardhanMap.roads.length && coinCoords.length < 45; i += step) {
+      const pt = govardhanMap.roads[i].points[0];
+      coinCoords.push([pt.x, pt.z]);
+    }
 
     coinCoords.forEach(([x, z]) => {
       const mesh = new THREE.Mesh(coinGeo, coinMat);
@@ -76,13 +66,13 @@ export class MissionManager {
   }
 
   setSpot(idx) {
-    this.currentIdx = idx % MISSION_SPOTS.length;
-    const spot = MISSION_SPOTS[this.currentIdx];
+    this.currentIdx = idx % this.spots.length;
+    const spot = this.spots[this.currentIdx];
     this.beaconGroup.position.set(spot.x, 0, spot.z);
   }
 
   getTarget() {
-    return MISSION_SPOTS[this.currentIdx];
+    return this.spots[this.currentIdx];
   }
 
   update(dt, playerPos, onScore, onMissionComplete) {
@@ -114,7 +104,7 @@ export class MissionManager {
     if (dx * dx + dz * dz < 14.0) {
       sound.playMissionComplete();
       onScore(500);
-      const nextIdx = (this.currentIdx + 1 + Math.floor(Math.random() * 5)) % MISSION_SPOTS.length;
+      const nextIdx = (this.currentIdx + 1 + Math.floor(Math.random() * 5)) % this.spots.length;
       this.setSpot(nextIdx);
       onMissionComplete(target.name, this.getTarget().name);
     }
