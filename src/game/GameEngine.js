@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import govardhanMap from '../data/govardhanMap.json';
-import { createWorld, CITY_BOUND, constrainToRoads } from './world.js';
+import { createWorld, CITY_BOUND, constrainToRoads, getBusStandSpawn } from './world.js';
 import { Player } from './player.js';
 import { Vehicle, spawnParkedVehicles } from './vehicles.js';
 import { TrafficManager } from './traffic.js';
@@ -57,16 +57,15 @@ export class GameEngine {
 
     this.player = new Player(this.scene);
     this.vehicles = spawnParkedVehicles(this.scene);
-    if (govardhanMap.spawn) {
-      this.player.group.position.set(govardhanMap.spawn.x, 0, govardhanMap.spawn.z);
-      this.vehicles.forEach((v, i) => {
-        const snapped = constrainToRoads(
-          govardhanMap.spawn.x + (i - 2) * 5,
-          govardhanMap.spawn.z + (i % 2 === 0 ? 4 : -4)
-        );
-        v.mesh.position.set(snapped.x, 0, snapped.z);
-      });
-    }
+    const startSpot = getBusStandSpawn();
+    this.player.group.position.set(startSpot.x, 0, startSpot.z);
+    this.vehicles.forEach((v, i) => {
+      const snapped = constrainToRoads(
+        startSpot.x + (i - 2) * 5,
+        startSpot.z + (i % 2 === 0 ? 4 : -4)
+      );
+      v.mesh.position.set(snapped.x, 0, snapped.z);
+    });
     this.traffic = new TrafficManager(this.scene);
     this.missions = new MissionManager(this.scene, this.landmarks);
 

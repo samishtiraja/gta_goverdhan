@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { X, MapPin, Navigation, Trash2 } from 'lucide-react';
+import { X, MapPin, Navigation, Trash2, ZoomIn, ZoomOut, Crosshair, RotateCcw } from 'lucide-react';
 import govardhanTiles from '../data/govardhanTiles.json';
 import { computeRoadPath } from '../game/gps.js';
 
@@ -7,6 +7,10 @@ export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, 
   const canvasRef = useRef(null);
   const [tilesReady, setTilesReady] = useState(false);
   const tileImagesRef = useRef([]);
+
+  const [zoom, setZoom] = useState(1.8);
+  const [center, setCenter] = useState({ x: 0, z: 0 });
+  const dragRef = useRef({ active: false, moved: false, startX: 0, startY: 0, lastX: 0, lastY: 0 });
 
   // Preload the 9 cached Google Hybrid tiles ONCE (zero API calls)
   useEffect(() => {
@@ -24,6 +28,14 @@ export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, 
     });
   }, []);
 
+  // Center on player when opening map
+  useEffect(() => {
+    if (isOpen && snapshot) {
+      setCenter({ x: snapshot.playerPos.x, z: snapshot.playerPos.z });
+      setZoom(1.8);
+    }
+  }, [isOpen]);
+
   const halfSpan = govardhanTiles.totalMeters / 2;
 
   useEffect(() => {
@@ -32,12 +44,12 @@ export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, 
     const ctx = canvas.getContext('2d');
     const w = canvas.width;
     const h = canvas.height;
-    const pad = 16;
-    const drawSize = w - pad * 2;
-    const scale = drawSize / (halfSpan * 2);
 
-    const toX = (wx) => pad + (wx + halfSpan) * scale;
-    const toY = (wz) => pad + (wz + halfSpan) * scale;
+    const viewMeters = (halfSpan * 2) / zoom;
+    const scale = w / viewMeters;
+
+    const toX = (wx) => w / 2 + (wx - center.x) * scale;
+    const toY = (wz) => h / 2 + (wz - center.z) * scale;
 
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(0, 0, w, h);
@@ -48,13 +60,9 @@ export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, 
       if (t.img.complete && t.img.naturalWidth > 0) {
         const dx = toX(t.centerX - govardhanTiles.tileMeters / 2);
         const dy = toY(t.centerZ - govardhanTiles.tileMeters / 2);
-        ctx.drawImage(t.img, dx, dy, tilePxSize + 0.5, tilePxSize + 0.5);
+        ctx.drawImage(t.img, dx, dy, tilePxSize + 0.8, tilePxSize + 0.8);
       }
     }
-
-    ctx.strokeStyle = '#ff9933';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(pad, pad, drawSize, drawSize);
 
     // Draw GPS Route if customWaypoint is set
     if (snapshot.customWaypoint) {
@@ -96,16 +104,18 @@ export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, 
     snapshot.landmarks.forEach((lm) => {
       const lx = toX(lm.rawX ?? lm.x);
       const ly = toY(lm.rawZ ?? lm.z);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      if (lx < -80 || lx > w + 80 || ly < -40 || ly > h + 40) return;
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
       const textWidth = ctx.measureText(lm.name).width;
-      ctx.fillRect(lx - textWidth / 2 - 4, ly - 19, textWidth + 8, 16);
+      ctx.fillRect(lx - textWidth / 2 - 5, ly - 21, textWidth + 10, 17);
 
       ctx.fillStyle = '#fde047';
-      ctx.fillText(lm.name, lx, ly - 7);
+      ctx.fillText(lm.name, lx, ly - 8);
 
       ctx.fillStyle = '#f97316';
       ctx.beginPath();
-      ctx.arc(lx, ly, 4, 0, Math.PI * 2);
+      ctx.arc(lx, ly, 4.5, 0, Math.PI * 2);
       ctx.fill();
     });
 
@@ -115,12 +125,12 @@ export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, 
     ctx.strokeStyle = '#22c55e';
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(tx, ty, 11, 0, Math.PI * 2);
+    ctx.arc(tx, ty, 12, 0, Math.PI * 2);
     ctx.stroke();
 
     ctx.fillStyle = '#22c55e';
     ctx.beginPath();
-    ctx.arc(tx, ty, 5.5, 0, Math.PI * 2);
+    ctx.arc(tx, ty, 6, 0, Math.PI * 2);
     ctx.fill();
 
     // Player Arrow
@@ -133,40 +143,71 @@ export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, 
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(0, 9);
-    ctx.lineTo(-6, -6);
+    ctx.moveTo(0, 10);
+    ctx.lineTo(-7, -7);
     ctx.lineTo(0, -3);
-    ctx.lineTo(6, -6);
+    ctx.lineTo(7, -7);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
     ctx.restore();
-  }, [isOpen, snapshot, tilesReady, halfSpan]);
+  }, [isOpen, snapshot, tilesReady, halfSpan, zoom, center]);
 
   if (!isOpen || !snapshot) return null;
 
-  const handleCanvasClick = (e) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-    const cx = (e.clientX - rect.left) * scaleX;
-    const cy = (e.clientY - rect.top) * scaleY;
+  const handleWheel = (e) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.2 : 0.83;
+    setZoom((z) => Math.max(0.85, Math.min(8, Number((z * factor).toFixed(2)))));
+  };
 
-    const pad = 16;
-    const drawSize = canvas.width - pad * 2;
-    const worldX = ((cx - pad) / drawSize) * (halfSpan * 2) - halfSpan;
-    const worldZ = ((cy - pad) / drawSize) * (halfSpan * 2) - halfSpan;
+  const handleMouseDown = (e) => {
+    dragRef.current = {
+      active: true,
+      moved: false,
+      startX: e.clientX,
+      startY: e.clientY,
+      lastX: e.clientX,
+      lastY: e.clientY,
+    };
+  };
 
-    const clampedX = Math.max(-halfSpan, Math.min(halfSpan, worldX));
-    const clampedZ = Math.max(-halfSpan, Math.min(halfSpan, worldZ));
+  const handleMouseMove = (e) => {
+    if (!dragRef.current.active || !canvasRef.current) return;
+    const dx = e.clientX - dragRef.current.lastX;
+    const dy = e.clientY - dragRef.current.lastY;
+    if (Math.hypot(e.clientX - dragRef.current.startX, e.clientY - dragRef.current.startY) > 5) {
+      dragRef.current.moved = true;
+    }
+    dragRef.current.lastX = e.clientX;
+    dragRef.current.lastY = e.clientY;
 
-    onSelectWaypoint({
-      x: clampedX,
-      z: clampedZ,
-      name: 'चुना हुआ स्थान (Custom Pin)',
-    });
+    const rect = canvasRef.current.getBoundingClientRect();
+    const viewMeters = (halfSpan * 2) / zoom;
+    const metersPerCssPx = viewMeters / rect.width;
+
+    setCenter((prev) => ({
+      x: Math.max(-halfSpan, Math.min(halfSpan, prev.x - dx * metersPerCssPx)),
+      z: Math.max(-halfSpan, Math.min(halfSpan, prev.z - dy * metersPerCssPx)),
+    }));
+  };
+
+  const handleMouseUp = (e) => {
+    if (!dragRef.current.active) return;
+    const wasClick = !dragRef.current.moved;
+    dragRef.current.active = false;
+
+    if (wasClick && canvasRef.current) {
+      const rect = canvasRef.current.getBoundingClientRect();
+      const viewMeters = (halfSpan * 2) / zoom;
+      const worldX = center.x + ((e.clientX - rect.left) / rect.width - 0.5) * viewMeters;
+      const worldZ = center.z + ((e.clientY - rect.top) / rect.height - 0.5) * viewMeters;
+      onSelectWaypoint({
+        x: Math.max(-halfSpan, Math.min(halfSpan, worldX)),
+        z: Math.max(-halfSpan, Math.min(halfSpan, worldZ)),
+        name: 'चुना हुआ स्थान (Custom Pin)',
+      });
+    }
   };
 
   const distMeters = Math.round(
@@ -182,7 +223,7 @@ export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, 
         <div className="garage-header">
           <div>
             <h2>
-              <MapPin size={22} /> गोवर्धन, मथुरा — असली Google Satellite मैप
+              <MapPin size={22} /> गोवर्धन, मथुरा — Google Satellite मैप
             </h2>
             <p>
               <Navigation size={13} className="inline-icon" /> मिशन:{' '}
@@ -205,13 +246,14 @@ export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, 
         <div className="quick-locs">
           <button
             className="loc-pill mission"
-            onClick={() =>
+            onClick={() => {
               onSelectWaypoint({
                 x: snapshot.target.x,
                 z: snapshot.target.z,
                 name: snapshot.target.name,
-              })
-            }
+              });
+              setCenter({ x: snapshot.target.x, z: snapshot.target.z });
+            }}
           >
             🟢 मिशन पॉइंट
           </button>
@@ -219,7 +261,10 @@ export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, 
             <button
               key={lm.name}
               className="loc-pill"
-              onClick={() => onSelectWaypoint({ x: lm.x, z: lm.z, name: lm.name })}
+              onClick={() => {
+                onSelectWaypoint({ x: lm.x, z: lm.z, name: lm.name });
+                setCenter({ x: lm.rawX ?? lm.x, z: lm.rawZ ?? lm.z });
+              }}
             >
               {lm.name}
             </button>
@@ -229,19 +274,49 @@ export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, 
         <div className="map-canvas-wrap">
           <canvas
             ref={canvasRef}
-            width={640}
-            height={640}
+            width={720}
+            height={720}
             className="full-map-canvas clickable"
-            onClick={handleCanvasClick}
-            title="रास्ता सेट करने के लिए मैप पर कहीं भी क्लिक करें"
+            onWheel={handleWheel}
+            onMouseDown={handleMouseDown}
+            onMouseMove={handleMouseMove}
+            onMouseUp={handleMouseUp}
+            onMouseLeave={() => (dragRef.current.active = false)}
+            title="Scroll से Zoom करें, Drag से घुमाएं, Click से रास्ता सेट करें"
           />
+
+          {/* Zoom & Pan Controls */}
+          <div className="map-zoom-controls">
+            <button onClick={() => setZoom((z) => Math.min(8, Number((z * 1.35).toFixed(2))))} title="Zoom In">
+              <ZoomIn size={16} />
+            </button>
+            <span className="zoom-badge">{zoom.toFixed(1)}x</span>
+            <button onClick={() => setZoom((z) => Math.max(0.85, Number((z * 0.74).toFixed(2))))} title="Zoom Out">
+              <ZoomOut size={16} />
+            </button>
+            <button
+              onClick={() => setCenter({ x: snapshot.playerPos.x, z: snapshot.playerPos.z })}
+              title="मेरी लोकेशन पर केंद्रित करें"
+            >
+              <Crosshair size={16} />
+            </button>
+            <button
+              onClick={() => {
+                setCenter({ x: 0, z: 0 });
+                setZoom(1.0);
+              }}
+              title="पूरा मैप देखें (Reset)"
+            >
+              <RotateCcw size={15} />
+            </button>
+          </div>
         </div>
 
         <div className="map-legend">
           <span><i className="dot orange" /> आप</span>
           <span><i className="dot cyan" /> GPS रास्ता</span>
           <span><i className="dot green" /> मिशन</span>
-          <span className="map-hint">बंद करने के लिए <b>M</b> या <b>Esc</b> दबाएं</span>
+          <span className="map-hint">Scroll: Zoom • Drag: घुमाएं • Click: रास्ता सेट</span>
         </div>
       </div>
     </div>

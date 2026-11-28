@@ -579,10 +579,50 @@ kbd {
 }
 
 .map-canvas-wrap {
+  position: relative;
   display: flex;
   justify-content: center;
   align-items: center;
   overflow: hidden;
+}
+
+.map-zoom-controls {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 8px 6px;
+  border-radius: 12px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+
+.map-zoom-controls button {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  border: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.map-zoom-controls button:hover {
+  background: #ff9933;
+  color: #111;
+}
+
+.zoom-badge {
+  font-size: 11px;
+  font-weight: 700;
+  color: #facc15;
 }
 
 .full-map-canvas {

@@ -203,6 +203,40 @@ function buildHotel(scene, colliders, x, z, name) {
   colliders.push({ minX: x - 10, maxX: x + 10, minZ: z - 8, maxZ: z + 8 });
 }
 
+function buildBusStand(scene, colliders, x, z, name) {
+  const roof = new THREE.Mesh(
+    new THREE.BoxGeometry(20, 0.8, 9),
+    new THREE.MeshLambertMaterial({ color: 0x2563eb })
+  );
+  roof.position.set(x, 4.8, z);
+  roof.castShadow = true;
+  scene.add(roof);
+
+  const pillarMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
+  [
+    [-8, -3],
+    [8, -3],
+    [-8, 3],
+    [8, 3],
+  ].forEach(([px, pz]) => {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.6, 4.8, 0.6), pillarMat);
+    p.position.set(x + px, 2.4, z + pz);
+    p.castShadow = true;
+    scene.add(p);
+  });
+
+  addSignPost(scene, x, z + 5, 6.2, name, '#fbbf24');
+  colliders.push({ minX: x - 9, maxX: x + 9, minZ: z - 4, maxZ: z + 4 });
+}
+
+export function getBusStandSpawn() {
+  const bs = govardhanPlaces.find((p) => p.name.includes('बस स्टैंड'));
+  if (bs) {
+    return constrainToRoads(bs.x, bs.z);
+  }
+  return govardhanMap.spawn || { x: 0, z: 0 };
+}
+
 function addStuntRampToScene(scene, ramps, x, z, width, length, height, rotY = 0) {
   const rampLen = Math.hypot(length, height);
   const angle = Math.atan2(height, length);
@@ -398,6 +432,8 @@ export function createWorld(scene) {
       buildSchool(scene, colliders, place.x, place.z, place.name);
     } else if (place.name.includes('होटल व्यू')) {
       buildHotel(scene, colliders, place.x, place.z, place.name);
+    } else if (place.name.includes('बस स्टैंड')) {
+      buildBusStand(scene, colliders, place.x, place.z, place.name);
     } else {
       addSignPost(scene, place.x, place.z, 6.0, place.name, '#fde047');
     }
