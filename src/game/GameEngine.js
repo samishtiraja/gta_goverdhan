@@ -160,6 +160,11 @@ export class GameEngine {
     this.paused = paused;
     this.isDragging = false;
     this.keys = {};
+    if (paused) {
+      sound.stopEngine();
+    } else if (this.player.inVehicle) {
+      sound.startEngine(this.player.inVehicle.type);
+    }
   }
 
   getMapSnapshot() {
@@ -281,6 +286,7 @@ export class GameEngine {
     this.player.inVehicle = newVeh;
     newVeh.driver = 'player';
     this.camYawOffset = 0;
+    sound.startEngine(newVeh.type);
 
     this.callbacks.onHudUpdate({
       inVehicle: true,
@@ -312,6 +318,7 @@ export class GameEngine {
       v.driver = null;
       v.speed *= 0.2;
       this.player.inVehicle = null;
+      sound.stopEngine();
       const sideOffset = new THREE.Vector3(-2.3, 0, 0).applyAxisAngle(
         new THREE.Vector3(0, 1, 0),
         v.mesh.rotation.y
@@ -324,6 +331,7 @@ export class GameEngine {
         this.player.inVehicle = nearest;
         nearest.driver = 'player';
         this.camYawOffset = 0;
+        sound.startEngine(nearest.type);
       }
     }
   }
@@ -522,7 +530,7 @@ export class GameEngine {
         activePos.y + vertDist,
         activePos.z - Math.cos(totalYaw) * horizDist
       );
-      this.camPos.lerp(desiredCamPos, 1 - Math.pow(0.002, dt));
+      this.camPos.lerp(desiredCamPos, 1 - Math.pow(0.015, dt));
       this.camera.position.copy(this.camPos);
 
       this.camTarget.set(activePos.x, activePos.y + 1.6, activePos.z);
@@ -539,6 +547,7 @@ export class GameEngine {
   };
 
   dispose() {
+    sound.stopEngine();
     cancelAnimationFrame(this._rafId);
     window.removeEventListener('keydown', this._onKeyDown);
     window.removeEventListener('keyup', this._onKeyUp);

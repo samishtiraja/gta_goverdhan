@@ -5,6 +5,8 @@ class SoundManager {
     this.ctx = null;
     this.muted = false;
     this.lastSirenTime = 0;
+    this.engineNodes = null;
+    this.engineBaseFreq = 50;
   }
 
   init() {
@@ -31,9 +33,92 @@ class SoundManager {
 
   setMuted(muted) {
     this.muted = muted;
+    if (this.engineNodes && this.ctx) {
+      this.engineNodes.gain.gain.setTargetAtTime(muted ? 0 : 0.05, this.ctx.currentTime, 0.05);
+    }
     if (muted && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
+  }
+
+  startEngine(vehicleType = 'car') {
+    if (!this.ctx) this.init();
+    if (!this.ctx) return;
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    this.stopEngine();
+
+    const baseFreqs = {
+      auto: 56,
+      bike: 68,
+      bus: 38,
+      suv: 46,
+      police: 48,
+      sports: 62,
+    };
+    this.engineBaseFreq = baseFreqs[vehicleType] || 50;
+
+    const osc1 = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+
+    osc1.type = 'sawtooth';
+    osc2.type = 'triangle';
+    osc1.frequency.value = this.engineBaseFreq;
+    osc2.frequency.value = this.engineBaseFreq * 2;
+
+    filter.type = 'lowpass';
+    filter.frequency.value = 180;
+    filter.Q.value = 2.5;
+
+    gain.gain.value = this.muted ? 0 : 0.045;
+
+    osc1.connect(filter);
+    osc2.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    osc1.start();
+    osc2.start();
+
+    this.engineNodes = { osc1, osc2, filter, gain };
+  }
+
+  updateEngine(speedRatio = 0, isBoosting = false) {
+    if (!this.engineNodes || !this.ctx) return;
+    if (this.muted) {
+      this.engineNodes.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+      return;
+    }
+
+    const clamped = Math.max(0, Math.min(1.35, speedRatio));
+    const boostAdd = isBoosting && clamped > 0.1 ? 0.22 : 0;
+    const targetFreq = this.engineBaseFreq * (1 + clamped * 1.9 + boostAdd);
+    const targetCutoff = 160 + clamped * 420 + (isBoosting ? 120 : 0);
+    const targetGain = 0.04 + clamped * 0.075;
+
+    const now = this.ctx.currentTime;
+    this.engineNodes.osc1.frequency.setTargetAtTime(targetFreq, now, 0.08);
+    this.engineNodes.osc2.frequency.setTargetAtTime(targetFreq * 2.01, now, 0.08);
+    this.engineNodes.filter.frequency.setTargetAtTime(targetCutoff, now, 0.08);
+    this.engineNodes.gain.gain.setTargetAtTime(targetGain, now, 0.08);
+  }
+
+  stopEngine() {
+    if (!this.engineNodes) return;
+    try {
+      this.engineNodes.osc1.stop();
+      this.engineNodes.osc2.stop();
+      this.engineNodes.osc1.disconnect();
+      this.engineNodes.osc2.disconnect();
+      this.engineNodes.filter.disconnect();
+      this.engineNodes.gain.disconnect();
+    } catch {
+      // ignore already stopped
+    }
+    this.engineNodes = null;
   }
 
   speak(text) {

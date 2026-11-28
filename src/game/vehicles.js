@@ -19,8 +19,8 @@ export const VEHICLE_CATALOG = [
     price: 0,
     defaultColor: 0x15803d,
     maxSpeed: 28,
-    accel: 22,
-    turnSpeed: 2.7,
+    accel: 18,
+    turnSpeed: 1.75,
     radius: 1.4,
     speedStat: 60,
     handlingStat: 90,
@@ -32,8 +32,8 @@ export const VEHICLE_CATALOG = [
     price: 500,
     defaultColor: 0x18181b,
     maxSpeed: 40,
-    accel: 32,
-    turnSpeed: 3.1,
+    accel: 24,
+    turnSpeed: 1.85,
     radius: 1.1,
     speedStat: 85,
     handlingStat: 95,
@@ -45,8 +45,8 @@ export const VEHICLE_CATALOG = [
     price: 1200,
     defaultColor: 0xb91c1c,
     maxSpeed: 42,
-    accel: 28,
-    turnSpeed: 2.2,
+    accel: 22,
+    turnSpeed: 1.5,
     radius: 1.8,
     speedStat: 88,
     handlingStat: 75,
@@ -58,8 +58,8 @@ export const VEHICLE_CATALOG = [
     price: 1800,
     defaultColor: 0xeab308,
     maxSpeed: 26,
-    accel: 16,
-    turnSpeed: 1.7,
+    accel: 13,
+    turnSpeed: 1.25,
     radius: 2.2,
     speedStat: 55,
     handlingStat: 55,
@@ -71,8 +71,8 @@ export const VEHICLE_CATALOG = [
     price: 2500,
     defaultColor: 0x2563eb,
     maxSpeed: 52,
-    accel: 36,
-    turnSpeed: 2.5,
+    accel: 28,
+    turnSpeed: 1.65,
     radius: 1.7,
     speedStat: 100,
     handlingStat: 85,
@@ -84,8 +84,8 @@ const EXTRA_SPECS = {
     id: 'police',
     name: 'पुलिस जीप (Police)',
     maxSpeed: 44,
-    accel: 30,
-    turnSpeed: 2.3,
+    accel: 24,
+    turnSpeed: 1.6,
     radius: 1.8,
   },
 };
@@ -384,6 +384,7 @@ export class Vehicle {
     scene.add(this.mesh);
 
     this.speed = 0;
+    this.steerAngle = 0;
     this.vy = 0;
     this.inAir = false;
     this.maxAirY = 0;
@@ -392,40 +393,57 @@ export class Vehicle {
 
   updatePlayerDrive(dt, keys, colliders, ramps, onStuntLand) {
     let throttle = 0;
-    let steer = 0;
+    let targetSteer = 0;
     if (keys['KeyW'] || keys['ArrowUp']) throttle += 1;
     if (keys['KeyS'] || keys['ArrowDown']) throttle -= 1;
-    if (keys['KeyA'] || keys['ArrowLeft']) steer += 1;
-    if (keys['KeyD'] || keys['ArrowRight']) steer -= 1;
+    if (keys['KeyA'] || keys['ArrowLeft']) targetSteer += 1;
+    if (keys['KeyD'] || keys['ArrowRight']) targetSteer -= 1;
 
-    const boost = keys['ShiftLeft'] || keys['ShiftRight'] ? 1.35 : 1.0;
+    const isBoosting = keys['ShiftLeft'] || keys['ShiftRight'];
+    const boost = isBoosting ? 1.3 : 1.0;
     const handbrake = keys['Space'];
+
+    // Smooth gradual steering (prevents twitchy snapping)
+    const steerLerpRate = targetSteer !== 0 ? 5.0 : 7.5;
+    this.steerAngle = THREE.MathUtils.lerp(this.steerAngle, targetSteer, Math.min(1, steerLerpRate * dt));
 
     if (!this.inAir) {
       if (handbrake) {
-        this.speed *= Math.pow(0.05, dt);
-      } else if (throttle !== 0) {
+        this.speed *= Math.pow(0.08, dt);
+      } else if (throttle > 0) {
         this.speed += throttle * this.spec.accel * boost * dt;
+      } else if (throttle < 0) {
+        // Smooth braking when moving forward, gentle reverse otherwise
+        const decel = this.speed > 1 ? 36 : this.spec.accel * 0.75;
+        this.speed -= decel * dt;
       } else {
-        this.speed *= Math.pow(0.25, dt);
-        if (Math.abs(this.speed) < 0.1) this.speed = 0;
+        // Natural smooth coasting
+        this.speed *= Math.pow(0.42, dt);
+        if (Math.abs(this.speed) < 0.15) this.speed = 0;
       }
     }
 
     const maxSpd = this.spec.maxSpeed * boost;
-    this.speed = THREE.MathUtils.clamp(this.speed, -14, maxSpd);
+    this.speed = THREE.MathUtils.clamp(this.speed, -12, maxSpd);
 
-    if (Math.abs(this.speed) > 0.5) {
+    // Speed-sensitive steering: smooth at low speed, steady at high speed
+    if (Math.abs(this.speed) > 0.6) {
       const dirSign = this.speed >= 0 ? 1 : -1;
-      const steerFactor = Math.min(1, Math.abs(this.speed) / 10);
-      this.mesh.rotation.y += steer * this.spec.turnSpeed * steerFactor * dirSign * dt;
+      const lowSpeedFactor = Math.min(1, Math.abs(this.speed) / 8);
+      const highSpeedDamp = 1 / (1 + (Math.abs(this.speed) / this.spec.maxSpeed) * 0.85);
+      this.mesh.rotation.y +=
+        this.steerAngle * this.spec.turnSpeed * lowSpeedFactor * highSpeedDamp * dirSign * dt;
     }
+
+    // Update speed-based engine audio
+    sound.updateEngine(Math.abs(this.speed) / this.spec.maxSpeed, isBoosting);
 
     // Visual body lean on turns
     const bodyGroup = this.mesh.getObjectByName('bodyGroup');
     if (bodyGroup) {
-      const targetRoll = steer * (Math.abs(this.speed) / maxSpd) * (this.type === 'bike' ? 0.32 : 0.09);
-      bodyGroup.rotation.z = THREE.MathUtils.lerp(bodyGroup.rotation.z, targetRoll, 10 * dt);
+      const targetRoll =
+        this.steerAngle * (Math.abs(this.speed) / maxSpd) * (this.type === 'bike' ? 0.28 : 0.07);
+      bodyGroup.rotation.z = THREE.MathUtils.lerp(bodyGroup.rotation.z, targetRoll, 8 * dt);
     }
 
     const prevGroundY = getGroundHeight(this.mesh.position.x, this.mesh.position.z, ramps);
