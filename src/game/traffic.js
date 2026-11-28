@@ -19,6 +19,12 @@ export class TrafficManager {
       { type: 'auto', axis: 'x', road: 60, dir: -1, pos: 25, col: null },
       { type: 'bus', axis: 'z', road: -60, dir: 1, pos: 15, col: 0xeab308 },
       { type: 'suv', axis: 'z', road: 60, dir: -1, pos: -35, col: 0x06b6d4 },
+      { type: 'auto', axis: 'x', road: 120, dir: 1, pos: -90, col: null },
+      { type: 'sports', axis: 'x', road: -120, dir: -1, pos: 110, col: 0xef4444 },
+      { type: 'bus', axis: 'z', road: 120, dir: 1, pos: -80, col: 0xeab308 },
+      { type: 'bike', axis: 'z', road: -120, dir: -1, pos: 75, col: 0x3b82f6 },
+      { type: 'auto', axis: 'x', road: 180, dir: -1, pos: 0, col: null },
+      { type: 'suv', axis: 'z', road: -180, dir: 1, pos: 0, col: 0x22c55e },
     ];
 
     configs.forEach((cfg) => {
@@ -36,16 +42,20 @@ export class TrafficManager {
         mesh,
         axis: cfg.axis,
         dir: cfg.dir,
-        speed: cfg.type === 'auto' || cfg.type === 'bus' ? 9 : 13,
+        speed: cfg.type === 'auto' || cfg.type === 'bus' ? 10 : 14,
       });
     });
 
-    for (let i = 0; i < 2; i++) {
+    [
+      [-60, -60],
+      [60, 60],
+      [120, -120],
+    ].forEach(([px, pz]) => {
       const pMesh = buildVehicleMesh('police');
-      pMesh.position.set(i === 0 ? -60 : 60, 0, i === 0 ? -60 : 60);
+      pMesh.position.set(px, 0, pz);
       scene.add(pMesh);
       this.policeCars.push({ mesh: pMesh });
-    }
+    });
   }
 
   update(dt, playerPos, wantedLevel, colliders, onHitTraffic) {
@@ -88,7 +98,7 @@ export class TrafficManager {
         p.mesh.rotation.y = Math.atan2(dx, dz);
 
         if (dist > 4.5) {
-          const chaseSpeed = 16 + wantedLevel * 4;
+          const chaseSpeed = 17 + wantedLevel * 4;
           const nx = p.mesh.position.x + (dx / dist) * chaseSpeed * dt;
           const nz = p.mesh.position.z + (dz / dist) * chaseSpeed * dt;
           const res = resolveCircleCollisions(nx, nz, 1.7, colliders);
@@ -96,7 +106,7 @@ export class TrafficManager {
           p.mesh.position.z = res.z;
         }
       } else {
-        p.mesh.position.z += 8 * dt;
+        p.mesh.position.z += 9 * dt;
         p.mesh.rotation.y = 0;
         if (p.mesh.position.z > CITY_BOUND) p.mesh.position.z = -CITY_BOUND;
       }

@@ -14,13 +14,13 @@ export class GameEngine {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x7dd3fc);
-    this.scene.fog = new THREE.Fog(0x7dd3fc, 85, 220);
+    this.scene.fog = new THREE.Fog(0x7dd3fc, 130, 380);
 
     this.camera = new THREE.PerspectiveCamera(
       60,
       container.clientWidth / container.clientHeight,
       0.5,
-      300
+      500
     );
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -35,12 +35,12 @@ export class GameEngine {
     this.scene.add(hemi);
 
     const sun = new THREE.DirectionalLight(0xfff7ed, 1.35);
-    sun.position.set(60, 95, 50);
+    sun.position.set(80, 130, 60);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.camera.near = 10;
-    sun.shadow.camera.far = 250;
-    const d = 110;
+    sun.shadow.camera.far = 400;
+    const d = 220;
     sun.shadow.camera.left = -d;
     sun.shadow.camera.right = d;
     sun.shadow.camera.top = d;
@@ -220,7 +220,8 @@ export class GameEngine {
     const ctx = canvas.getContext('2d');
     const w = canvas.width;
     const h = canvas.height;
-    const scale = w / (CITY_BOUND * 2.2);
+    const radarRange = 155;
+    const scale = (w / 2) / radarRange;
     const cx = w / 2;
     const cy = h / 2;
 
@@ -228,33 +229,44 @@ export class GameEngine {
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(0, 0, w, h);
 
+    // Draw roads relative to player
     ctx.fillStyle = '#475569';
     ROAD_COORDS.forEach((rc) => {
-      const rx = cx + rc * scale;
-      const ry = cy + rc * scale;
+      const rx = cx + (rc - activePos.x) * scale;
+      const ry = cy + (rc - activePos.z) * scale;
       ctx.fillRect(0, ry - 4, w, 8);
       ctx.fillRect(rx - 4, 0, 8, h);
     });
 
+    // Draw parked vehicles
     ctx.fillStyle = '#facc15';
     this.vehicles.forEach((v) => {
-      const vx = cx + v.mesh.position.x * scale;
-      const vy = cy + v.mesh.position.z * scale;
+      const vx = cx + (v.mesh.position.x - activePos.x) * scale;
+      const vy = cy + (v.mesh.position.z - activePos.z) * scale;
       ctx.fillRect(vx - 2, vy - 2, 4, 4);
     });
 
-    const tx = cx + targetPos.x * scale;
-    const ty = cy + targetPos.z * scale;
+    // Draw mission target (clamped to radar edge if far)
+    let dx = (targetPos.x - activePos.x) * scale;
+    let dy = (targetPos.z - activePos.z) * scale;
+    const dist = Math.hypot(dx, dy);
+    const maxR = w / 2 - 8;
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
     ctx.fillStyle = '#22c55e';
     ctx.beginPath();
-    ctx.arc(tx, ty, 5, 0, Math.PI * 2);
+    ctx.arc(cx + dx, cy + dy, 5.5, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
 
-    const px = cx + activePos.x * scale;
-    const py = cy + activePos.z * scale;
+    // Draw player at center
     ctx.fillStyle = '#ff9933';
     ctx.beginPath();
-    ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 4.8, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 1.5;
