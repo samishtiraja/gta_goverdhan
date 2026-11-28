@@ -14,13 +14,13 @@ export class GameEngine {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x7dd3fc);
-    this.scene.fog = new THREE.Fog(0x7dd3fc, 130, 380);
+    this.scene.fog = new THREE.Fog(0x7dd3fc, 250, 850);
 
     this.camera = new THREE.PerspectiveCamera(
       60,
       container.clientWidth / container.clientHeight,
       0.5,
-      500
+      1200
     );
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -34,22 +34,24 @@ export class GameEngine {
     const hemi = new THREE.HemisphereLight(0xfffbeb, 0x3f6212, 0.85);
     this.scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(0xfff7ed, 1.35);
-    sun.position.set(80, 130, 60);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.camera.near = 10;
-    sun.shadow.camera.far = 400;
-    const d = 220;
-    sun.shadow.camera.left = -d;
-    sun.shadow.camera.right = d;
-    sun.shadow.camera.top = d;
-    sun.shadow.camera.bottom = -d;
-    this.scene.add(sun);
+    this.sun = new THREE.DirectionalLight(0xfff7ed, 1.35);
+    this.sun.position.set(80, 140, 60);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.camera.near = 10;
+    this.sun.shadow.camera.far = 420;
+    const d = 140;
+    this.sun.shadow.camera.left = -d;
+    this.sun.shadow.camera.right = d;
+    this.sun.shadow.camera.top = d;
+    this.sun.shadow.camera.bottom = -d;
+    this.scene.add(this.sun);
+    this.scene.add(this.sun.target);
 
-    const { colliders, ramps } = createWorld(this.scene);
+    const { colliders, ramps, landmarks } = createWorld(this.scene);
     this.colliders = colliders;
     this.ramps = ramps;
+    this.landmarks = landmarks;
 
     this.player = new Player(this.scene);
     this.vehicles = spawnParkedVehicles(this.scene);
@@ -147,6 +149,21 @@ export class GameEngine {
     this.paused = paused;
     this.isDragging = false;
     this.keys = {};
+  }
+
+  getMapSnapshot() {
+    const activeObj = this.player.inVehicle ? this.player.inVehicle.mesh : this.player.group;
+    return {
+      playerPos: {
+        x: activeObj.position.x,
+        z: activeObj.position.z,
+        rotY: activeObj.rotation.y,
+      },
+      target: this.missions.getTarget(),
+      landmarks: this.landmarks,
+      vehicles: this.vehicles.map((v) => ({ x: v.mesh.position.x, z: v.mesh.position.z })),
+      police: this.traffic.policeCars.map((p) => ({ x: p.mesh.position.x, z: p.mesh.position.z })),
+    };
   }
 
   spawnAndEnterVehicle(type, colorNum) {
@@ -306,6 +323,10 @@ export class GameEngine {
 
       const activeObj = this.player.inVehicle ? this.player.inVehicle.mesh : this.player.group;
       const activePos = activeObj.position;
+
+      // Keep sun shadow frustum centered near player
+      this.sun.position.set(activePos.x + 80, 140, activePos.z + 60);
+      this.sun.target.position.set(activePos.x, 0, activePos.z);
 
       const nearby = this.player.inVehicle ? null : this.findNearestVehicle();
       this.callbacks.onHudUpdate({

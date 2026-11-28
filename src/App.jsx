@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { Volume2, VolumeX, Wrench } from 'lucide-react';
+import { Volume2, VolumeX, Wrench, Map as MapIcon } from 'lucide-react';
 import { GameEngine } from './game/GameEngine.js';
 import { PAINT_COLORS } from './game/vehicles.js';
 import { sound } from './game/audio.js';
 import GarageModal from './components/GarageModal.jsx';
+import MapModal from './components/MapModal.jsx';
 
 const SAVE_KEY = 'gta_india_save_v2';
 
@@ -26,6 +27,8 @@ export default function App() {
   const initialSave = useRef(loadSave());
   const [started, setStarted] = useState(false);
   const [garageOpen, setGarageOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [mapSnapshot, setMapSnapshot] = useState(null);
   const [money, setMoney] = useState(initialSave.current.money);
   const [unlockedIds, setUnlockedIds] = useState(initialSave.current.unlockedIds);
   const [selectedColor, setSelectedColor] = useState(PAINT_COLORS[0]);
@@ -85,22 +88,37 @@ export default function App() {
     };
   }, [showToast]);
 
-  // Pause engine when Garage is open
+  // Pause engine when Garage or Full Map is open
   useEffect(() => {
     if (engineRef.current) {
-      engineRef.current.setPaused(garageOpen);
+      engineRef.current.setPaused(garageOpen || mapOpen);
     }
-  }, [garageOpen]);
+  }, [garageOpen, mapOpen]);
 
-  // Global shortcuts (G for Garage, M for Mute, Escape to close Garage)
+  const toggleMap = useCallback(() => {
+    setMapOpen((prev) => {
+      const next = !prev;
+      if (next && engineRef.current) {
+        setMapSnapshot(engineRef.current.getMapSnapshot());
+      }
+      if (next) setGarageOpen(false);
+      return next;
+    });
+  }, []);
+
+  // Global shortcuts (G for Garage, M for Full Map, N for Mute, Escape to close)
   useEffect(() => {
     const onKey = (e) => {
       if (!started) return;
       if (e.code === 'KeyG') {
+        setMapOpen(false);
         setGarageOpen((prev) => !prev);
-      } else if (e.code === 'Escape' && garageOpen) {
+      } else if (e.code === 'KeyM') {
+        toggleMap();
+      } else if (e.code === 'Escape') {
         setGarageOpen(false);
-      } else if (e.code === 'KeyM' && !garageOpen) {
+        setMapOpen(false);
+      } else if (e.code === 'KeyN' && !garageOpen && !mapOpen) {
         setMuted((prev) => {
           const next = !prev;
           sound.setMuted(next);
@@ -110,7 +128,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [started, garageOpen]);
+  }, [started, garageOpen, mapOpen, toggleMap]);
 
   const handleStart = () => {
     setStarted(true);
@@ -170,11 +188,11 @@ export default function App() {
                 <span>देसी गैरेज (खरीदें व रंग बदलें)</span>
               </div>
               <div className="ctrl-item">
-                <kbd>Shift</kbd> / <kbd>Space</kbd>
-                <span>नाइट्रो बूस्ट / हैंडब्रेक</span>
+                <kbd>M</kbd>
+                <span>पूरा शहर मैप खोलना / बंद करना</span>
               </div>
               <div className="ctrl-item">
-                <kbd>H</kbd> / <kbd>M</kbd>
+                <kbd>H</kbd> / <kbd>N</kbd>
                 <span>देसी हॉर्न / आवाज़ बंद-चालू</span>
               </div>
             </div>
@@ -207,10 +225,13 @@ export default function App() {
                 ))}
               </div>
               <div className="hud-actions">
+                <button className="btn-map" onClick={toggleMap}>
+                  <MapIcon size={14} /> मैप (M)
+                </button>
                 <button className="btn-garage" onClick={() => setGarageOpen(true)}>
                   <Wrench size={14} /> गैरेज (G)
                 </button>
-                <button className="btn-small" onClick={handleToggleMute} title="Mute (M)">
+                <button className="btn-small" onClick={handleToggleMute} title="Mute (N)">
                   {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
                 </button>
               </div>
@@ -259,6 +280,13 @@ export default function App() {
         onSelectColor={setSelectedColor}
         onBuyVehicle={handleBuyVehicle}
         onSpawnVehicle={handleSpawnVehicle}
+      />
+
+      {/* Full City Map Modal (M key) */}
+      <MapModal
+        isOpen={mapOpen}
+        onClose={() => setMapOpen(false)}
+        snapshot={mapSnapshot}
       />
     </div>
   );
