@@ -1,38 +1,50 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { X, MapPin, Navigation, Trash2, ZoomIn, ZoomOut, Crosshair, RotateCcw } from 'lucide-react';
+import { X, MapPin, Navigation, Trash2, ZoomIn, ZoomOut, Crosshair, RotateCcw, Layers } from 'lucide-react';
 import govardhanTiles from '../data/govardhanTiles.json';
 import { computeRoadPath } from '../game/gps.js';
 
 export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, onClearWaypoint }) {
   const canvasRef = useRef(null);
   const [tilesReady, setTilesReady] = useState(false);
-  const tileImagesRef = useRef([]);
+  const [mapStyle, setMapStyle] = useState('roadmap'); // 'roadmap' | 'satellite'
+  const roadImagesRef = useRef([]);
+  const satImagesRef = useRef([]);
 
-  const [zoom, setZoom] = useState(1.8);
+  const [zoom, setZoom] = useState(2.4);
   const [center, setCenter] = useState({ x: 0, z: 0 });
   const dragRef = useRef({ active: false, moved: false, startX: 0, startY: 0, lastX: 0, lastY: 0 });
 
-  // Preload the 9 cached Google Hybrid tiles ONCE (zero API calls)
+  // Preload both Roadmap & Satellite cached tiles ONCE (zero API calls)
   useEffect(() => {
-    if (tileImagesRef.current.length > 0) return;
+    if (roadImagesRef.current.length > 0) return;
     let loaded = 0;
-    const total = govardhanTiles.tiles.length;
-    tileImagesRef.current = govardhanTiles.tiles.map((t) => {
+    const total = govardhanTiles.tiles.length * 2;
+    const onDone = () => {
+      loaded++;
+      if (loaded >= govardhanTiles.tiles.length) setTilesReady(true);
+    };
+
+    roadImagesRef.current = govardhanTiles.tiles.map((t) => {
       const img = new Image();
-      img.src = t.file;
-      img.onload = () => {
-        loaded++;
-        if (loaded === total) setTilesReady(true);
-      };
+      img.src = t.file.replace('/map-tiles/', '/map-tiles-road/');
+      img.onload = onDone;
       return { img, ...t };
     });
+
+    satImagesRef.current = govardhanTiles.tiles.map((t) => {
+      const img = new Image();
+      img.src = t.file;
+      img.onload = onDone;
+      return { img, ...t };
+    });
+    void total;
   }, []);
 
   // Center on player when opening map
   useEffect(() => {
     if (isOpen && snapshot) {
       setCenter({ x: snapshot.playerPos.x, z: snapshot.playerPos.z });
-      setZoom(1.8);
+      setZoom(2.4);
     }
   }, [isOpen]);
 
@@ -54,9 +66,10 @@ export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, 
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(0, 0, w, h);
 
-    // Draw the 3x3 Cached Google Hybrid Map Tiles
+    // Draw the 3x3 Cached Google Map Tiles (Roadmap or Satellite)
+    const activeTiles = mapStyle === 'roadmap' ? roadImagesRef.current : satImagesRef.current;
     const tilePxSize = govardhanTiles.tileMeters * scale;
-    for (const t of tileImagesRef.current) {
+    for (const t of activeTiles) {
       if (t.img.complete && t.img.naturalWidth > 0) {
         const dx = toX(t.centerX - govardhanTiles.tileMeters / 2);
         const dy = toY(t.centerZ - govardhanTiles.tileMeters / 2);
@@ -151,7 +164,7 @@ export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, 
     ctx.fill();
     ctx.stroke();
     ctx.restore();
-  }, [isOpen, snapshot, tilesReady, halfSpan, zoom, center]);
+  }, [isOpen, snapshot, tilesReady, halfSpan, zoom, center, mapStyle]);
 
   if (!isOpen || !snapshot) return null;
 
@@ -231,6 +244,14 @@ export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, 
             </p>
           </div>
           <div className="garage-right-head">
+            <button
+              className="btn-small"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '6px 10px' }}
+              onClick={() => setMapStyle((s) => (s === 'roadmap' ? 'satellite' : 'roadmap'))}
+              title="Roadmap / Satellite बदलें"
+            >
+              <Layers size={14} /> {mapStyle === 'roadmap' ? 'Satellite' : 'Roadmap'}
+            </button>
             {snapshot.customWaypoint && (
               <button className="btn-clear-gps" onClick={onClearWaypoint}>
                 <Trash2 size={14} /> रास्ता हटाएं
