@@ -1,0 +1,265 @@
+import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { Volume2, VolumeX, Wrench } from 'lucide-react';
+import { GameEngine } from './game/GameEngine.js';
+import { PAINT_COLORS } from './game/vehicles.js';
+import { sound } from './game/audio.js';
+import GarageModal from './components/GarageModal.jsx';
+
+const SAVE_KEY = 'gta_india_save_v2';
+
+function loadSave() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    // ignore
+  }
+  return { money: 500, unlockedIds: ['auto'] };
+}
+
+export default function App() {
+  const containerRef = useRef(null);
+  const minimapRef = useRef(null);
+  const engineRef = useRef(null);
+  const toastTimeoutRef = useRef(null);
+
+  const initialSave = useRef(loadSave());
+  const [started, setStarted] = useState(false);
+  const [garageOpen, setGarageOpen] = useState(false);
+  const [money, setMoney] = useState(initialSave.current.money);
+  const [unlockedIds, setUnlockedIds] = useState(initialSave.current.unlockedIds);
+  const [selectedColor, setSelectedColor] = useState(PAINT_COLORS[0]);
+  const [wantedLevel, setWantedLevel] = useState(0);
+  const [missionName, setMissionName] = useState('');
+  const [toast, setToast] = useState('');
+  const [muted, setMuted] = useState(false);
+  const [hudState, setHudState] = useState({
+    inVehicle: false,
+    vehicleName: '',
+    speed: 0,
+    nearbyVehicle: null,
+  });
+
+  // Save progress to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ money, unlockedIds }));
+    } catch {
+      // ignore
+    }
+  }, [money, unlockedIds]);
+
+  const showToast = useCallback((msg) => {
+    setToast(msg);
+    if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+    toastTimeoutRef.current = setTimeout(() => setToast(''), 3000);
+  }, []);
+
+  // Initialize Three.js Engine
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const engine = new GameEngine(containerRef.current, minimapRef.current, {
+      onScore: (pts) => setMoney((prev) => prev + pts),
+      onWantedChange: (lvl) => setWantedLevel(lvl),
+      onMissionChange: (name) => setMissionName(name),
+      onToast: (msg) => showToast(msg),
+      onHudUpdate: (next) => {
+        setHudState((prev) => {
+          if (
+            prev.inVehicle === next.inVehicle &&
+            prev.vehicleName === next.vehicleName &&
+            prev.speed === next.speed &&
+            prev.nearbyVehicle === next.nearbyVehicle
+          ) {
+            return prev;
+          }
+          return next;
+        });
+      },
+    });
+    engineRef.current = engine;
+
+    return () => {
+      engine.dispose();
+      engineRef.current = null;
+    };
+  }, [showToast]);
+
+  // Pause engine when Garage is open
+  useEffect(() => {
+    if (engineRef.current) {
+      engineRef.current.setPaused(garageOpen);
+    }
+  }, [garageOpen]);
+
+  // Global shortcuts (G for Garage, M for Mute, Escape to close Garage)
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!started) return;
+      if (e.code === 'KeyG') {
+        setGarageOpen((prev) => !prev);
+      } else if (e.code === 'Escape' && garageOpen) {
+        setGarageOpen(false);
+      } else if (e.code === 'KeyM' && !garageOpen) {
+        setMuted((prev) => {
+          const next = !prev;
+          sound.setMuted(next);
+          return next;
+        });
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [started, garageOpen]);
+
+  const handleStart = () => {
+    setStarted(true);
+    engineRef.current?.start();
+  };
+
+  const handleToggleMute = () => {
+    const next = !muted;
+    setMuted(next);
+    sound.setMuted(next);
+  };
+
+  const handleBuyVehicle = (veh) => {
+    if (money < veh.price || unlockedIds.includes(veh.id)) return;
+    sound.playPurchase();
+    setMoney((prev) => prev - veh.price);
+    setUnlockedIds((prev) => [...prev, veh.id]);
+    showToast(`🎉 बधाई हो! ${veh.name} अनलॉक हो गई!`);
+  };
+
+  const handleSpawnVehicle = (veh) => {
+    setGarageOpen(false);
+    engineRef.current?.spawnAndEnterVehicle(veh.id, selectedColor.num);
+  };
+
+  return (
+    <div className="app-root">
+      <div ref={containerRef} className="game-container" />
+
+      {/* Start Screen */}
+      {!started && (
+        <div className="overlay">
+          <div className="start-card">
+            <div className="badge">🇮🇳 REACT 3D EDITION • PHASE 1 & 2</div>
+            <h1>
+              GTA <span>INDIA</span>
+            </h1>
+            <p className="subtitle">
+              स्टंट रैंप्स, देसी गैरेज, बुलेट बाइक, थार SUV और ओपन-वर्ल्ड शहर!
+            </p>
+
+            <div className="controls-grid">
+              <div className="ctrl-item">
+                <kbd>W A S D</kbd> / <kbd>↑ ↓ ← →</kbd>
+                <span>चलना / गाड़ी चलाना</span>
+              </div>
+              <div className="ctrl-item">
+                <kbd>Mouse Drag + Scroll</kbd>
+                <span>कैमरा घुमाना और ज़ूम</span>
+              </div>
+              <div className="ctrl-item">
+                <kbd>E</kbd> या <kbd>F</kbd>
+                <span>गाड़ी में बैठना / उतरना</span>
+              </div>
+              <div className="ctrl-item">
+                <kbd>G</kbd>
+                <span>देसी गैरेज (खरीदें व रंग बदलें)</span>
+              </div>
+              <div className="ctrl-item">
+                <kbd>Shift</kbd> / <kbd>Space</kbd>
+                <span>नाइट्रो बूस्ट / हैंडब्रेक</span>
+              </div>
+              <div className="ctrl-item">
+                <kbd>H</kbd> / <kbd>M</kbd>
+                <span>देसी हॉर्न / आवाज़ बंद-चालू</span>
+              </div>
+            </div>
+
+            <button className="btn-primary" onClick={handleStart}>
+              खेल शुरू करें (PLAY) ▶
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* In-Game HUD */}
+      {started && (
+        <div className="hud">
+          <div className="hud-top-left">
+            <div className="panel location-panel">
+              <div className="loc-title">📍 देसी नगर (Desi Nagar)</div>
+              <div className="mission-box">मिशन: हरी रोशनी तक जाएं — {missionName}</div>
+            </div>
+          </div>
+
+          <div className="hud-top-right">
+            <div className="panel stats-panel">
+              <div className="money">₹ {money}</div>
+              <div className="wanted-row" title="Wanted Level">
+                {[1, 2, 3].map((s) => (
+                  <span key={s} className={`star ${s <= wantedLevel ? 'active' : ''}`}>
+                    ★
+                  </span>
+                ))}
+              </div>
+              <div className="hud-actions">
+                <button className="btn-garage" onClick={() => setGarageOpen(true)}>
+                  <Wrench size={14} /> गैरेज (G)
+                </button>
+                <button className="btn-small" onClick={handleToggleMute} title="Mute (M)">
+                  {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {!hudState.inVehicle && hudState.nearbyVehicle && !garageOpen && (
+            <div className="interact-prompt">
+              <kbd>E</kbd> <span>{hudState.nearbyVehicle} में बैठें</span>
+            </div>
+          )}
+
+          {toast && <div className="toast">{toast}</div>}
+
+          <div className="hud-bottom-left">
+            <canvas ref={minimapRef} id="minimap" width="160" height="160" />
+          </div>
+
+          <div className="hud-bottom-right">
+            {hudState.inVehicle ? (
+              <div className="panel speed-panel">
+                <div className="veh-name">{hudState.vehicleName}</div>
+                <div className="speed-val">
+                  {hudState.speed} <small>km/h</small>
+                </div>
+              </div>
+            ) : (
+              <div className="panel speed-panel">
+                <div className="veh-name">पैदल (On Foot)</div>
+                <div className="speed-val-small">
+                  गाड़ी के पास <b>E</b> दबाएं या <b>G</b> से गैरेज खोलें
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Garage / Shop Modal */}
+      <GarageModal
+        isOpen={garageOpen}
+        onClose={() => setGarageOpen(false)}
+        money={money}
+        unlockedIds={unlockedIds}
+        selectedColor={selectedColor}
+        onSelectColor={setSelectedColor}
+        onBuyVehicle={handleBuyVehicle}
+        onSpawnVehicle={handleSpawnVehicle}
+      />
+    </div>
+  );
+}

@@ -1,90 +1,12 @@
 <!DOCTYPE html>
 <html lang="hi">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GTA India — Desi Open World</title>
-  <link rel="stylesheet" href="style.css" />
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
-      }
-    }
-  </script>
-</head>
-<body>
-  <div id="game-container"></div>
-
-  <!-- Start / Welcome Screen -->
-  <div id="start-screen" class="overlay">
-    <div class="start-card">
-      <div class="badge">🇮🇳 DESI EDITION</div>
-      <h1>GTA <span>INDIA</span></h1>
-      <p class="subtitle">अपना देसी ओपन-वर्ल्ड शहर — ऑटो चलाएं, मिशन पूरे करें, और मज़े करें!</p>
-
-      <div class="controls-grid">
-        <div class="ctrl-item"><kbd>W A S D</kbd> / <kbd>↑ ↓ ← →</kbd><span>चलना / गाड़ी चलाना</span></div>
-        <div class="ctrl-item"><kbd>E</kbd> या <kbd>F</kbd><span>गाड़ी में बैठना / उतरना</span></div>
-        <div class="ctrl-item"><kbd>Shift</kbd><span>तेज़ दौड़ना / नाइट्रो बूस्ट</span></div>
-        <div class="ctrl-item"><kbd>Space</kbd><span>कूदना / हैंडब्रेक</span></div>
-        <div class="ctrl-item"><kbd>H</kbd><span>देसी हॉर्न (Horn)</span></div>
-        <div class="ctrl-item"><kbd>M</kbd><span>आवाज़ बंद/चालू (Mute)</span></div>
-      </div>
-
-      <button id="start-btn" class="btn-primary">खेल शुरू करें (PLAY) ▶</button>
-    </div>
-  </div>
-
-  <!-- In-Game HUD -->
-  <div id="hud" class="hidden">
-    <!-- Top Left: Player & Location -->
-    <div class="hud-top-left">
-      <div class="panel location-panel">
-        <div class="loc-title">📍 देसी नगर (Desi Nagar)</div>
-        <div id="mission-text" class="mission-box">मिशन: हरी रोशनी (Delivery Point) तक पहुंचें!</div>
-      </div>
-    </div>
-
-    <!-- Top Right: Score, Wanted Stars & Sound -->
-    <div class="hud-top-right">
-      <div class="panel stats-panel">
-        <div class="money">₹ <span id="score-val">0</span></div>
-        <div class="wanted-row" title="Wanted Level">
-          <span class="star" id="star-1">★</span>
-          <span class="star" id="star-2">★</span>
-          <span class="star" id="star-3">★</span>
-        </div>
-        <button id="mute-btn" class="btn-small" title="Toggle Sound (M)">🔊 Sound ON</button>
-      </div>
-    </div>
-
-    <!-- Center Prompt -->
-    <div id="interact-prompt" class="interact-prompt hidden">
-      <kbd>E</kbd> <span id="interact-text">गाड़ी में बैठें</span>
-    </div>
-
-    <!-- Notification Toast -->
-    <div id="toast" class="toast hidden"></div>
-
-    <!-- Bottom Left: Minimap -->
-    <div class="hud-bottom-left">
-      <canvas id="minimap" width="160" height="160"></canvas>
-    </div>
-
-    <!-- Bottom Right: Speedometer & Vehicle Info -->
-    <div class="hud-bottom-right">
-      <div id="vehicle-hud" class="panel speed-panel hidden">
-        <div id="vehicle-name" class="veh-name">ऑटो-रिक्शा</div>
-        <div class="speed-val"><span id="speed-num">0</span> <small>km/h</small></div>
-      </div>
-      <div id="foot-hud" class="panel speed-panel">
-        <div class="veh-name">पैदल (On Foot)</div>
-        <div class="speed-val-small">पास की गाड़ी के पास जाकर <b>E</b> दबाएं</div>
-      </div>
-    </div>
-  </div>
-
-  <script type="module" src="src/main.js"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GTA India — Desi Open World (React 3D)</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
 </html>
