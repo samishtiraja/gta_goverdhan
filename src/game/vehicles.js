@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { resolveCircleCollisions, getGroundHeight } from './world.js';
+import { resolveCircleCollisions, getGroundHeight, constrainToRoads } from './world.js';
 import { sound } from './audio.js';
 
 export const PAINT_COLORS = [
@@ -453,12 +453,15 @@ export class Vehicle {
     const nz = this.mesh.position.z + dirZ * this.speed * dt;
 
     const res = resolveCircleCollisions(nx, nz, this.spec.radius, colliders);
-    this.mesh.position.x = res.x;
-    this.mesh.position.z = res.z;
+    const roadRes = constrainToRoads(res.x, res.z);
+    this.mesh.position.x = roadRes.x;
+    this.mesh.position.z = roadRes.z;
 
     if (res.hit && Math.abs(this.speed) > 8) {
       this.speed *= -0.35;
       sound.playBump();
+    } else if (roadRes.hitEdge) {
+      this.speed *= 0.92;
     }
 
     // Ramp & Gravity Physics

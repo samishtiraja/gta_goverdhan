@@ -20,17 +20,18 @@ export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, 
     const toX = (wx) => pad + (wx + CITY_BOUND) * scale;
     const toY = (wz) => pad + (wz + CITY_BOUND) * scale;
 
-    ctx.fillStyle = '#0f172a';
+    ctx.fillStyle = '#e5e7eb';
     ctx.fillRect(0, 0, w, h);
 
-    ctx.fillStyle = '#1e3a2f';
+    // Google Maps-like light terrain
+    ctx.fillStyle = '#f3f1e9';
     ctx.fillRect(pad, pad, drawSize, drawSize);
     ctx.strokeStyle = '#ff9933';
     ctx.lineWidth = 2;
     ctx.strokeRect(pad, pad, drawSize, drawSize);
 
-    // Water Kunds (Mansi Ganga, etc.)
-    ctx.fillStyle = '#0ea5e9';
+    // Water Kunds (Manasi Ganga light blue)
+    ctx.fillStyle = '#93c5fd';
     for (const water of govardhanMap.waters || []) {
       if (water.points.length < 3) continue;
       ctx.beginPath();
@@ -42,11 +43,50 @@ export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, 
       ctx.fill();
     }
 
-    // Real Govardhan Roads
-    ctx.strokeStyle = '#475569';
+    // Buildings
+    ctx.fillStyle = '#dfd9cc';
+    for (const b of govardhanMap.buildings || []) {
+      if (b.points.length < 3) continue;
+      ctx.beginPath();
+      b.points.forEach((pt, idx) => {
+        if (idx === 0) ctx.moveTo(toX(pt.x), toY(pt.z));
+        else ctx.lineTo(toX(pt.x), toY(pt.z));
+      });
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Railways
+    ctx.strokeStyle = '#9ca3af';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 4]);
+    for (const rail of govardhanMap.railways || []) {
+      ctx.beginPath();
+      rail.points.forEach((pt, idx) => {
+        if (idx === 0) ctx.moveTo(toX(pt.x), toY(pt.z));
+        else ctx.lineTo(toX(pt.x), toY(pt.z));
+      });
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    // Real Govardhan Roads (Casing + White Road Fill like Google Maps)
     ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#cbd5e1';
     for (const r of govardhanMap.roads) {
-      ctx.lineWidth = Math.max(1.5, r.width * scale * 0.9);
+      ctx.lineWidth = Math.max(2.5, r.width * scale * 1.15);
+      ctx.beginPath();
+      r.points.forEach((pt, idx) => {
+        if (idx === 0) ctx.moveTo(toX(pt.x), toY(pt.z));
+        else ctx.lineTo(toX(pt.x), toY(pt.z));
+      });
+      ctx.stroke();
+    }
+
+    ctx.strokeStyle = '#ffffff';
+    for (const r of govardhanMap.roads) {
+      ctx.lineWidth = Math.max(1.4, r.width * scale * 0.8);
       ctx.beginPath();
       r.points.forEach((pt, idx) => {
         if (idx === 0) ctx.moveTo(toX(pt.x), toY(pt.z));
