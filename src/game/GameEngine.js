@@ -4,6 +4,7 @@ import { Player } from './player.js';
 import { Vehicle, spawnParkedVehicles } from './vehicles.js';
 import { TrafficManager } from './traffic.js';
 import { MissionManager } from './missions.js';
+import { computeRoadPath } from './gps.js';
 import { sound } from './audio.js';
 
 export class GameEngine {
@@ -58,6 +59,13 @@ export class GameEngine {
     this.traffic = new TrafficManager(this.scene);
     this.missions = new MissionManager(this.scene);
 
+    // 3D GPS Navigation Highlight Group
+    this.gpsGroup = new THREE.Group();
+    this.scene.add(this.gpsGroup);
+    this.customWaypoint = null;
+    this.gpsPath = [];
+    this.lastGpsUpdate = 0;
+
     // State
     this.started = false;
     this.paused = false;
@@ -84,6 +92,7 @@ export class GameEngine {
 
   _bindEvents() {
     this._onKeyDown = (e) => {
+      sound.init();
       this.keys[e.code] = true;
       if (!this.started || this.paused) return;
 
@@ -99,6 +108,7 @@ export class GameEngine {
     };
 
     this._onMouseDown = (e) => {
+      sound.init();
       if (!this.started || this.paused) return;
       this.isDragging = true;
       this.lastMouse = { x: e.clientX, y: e.clientY };
@@ -142,6 +152,7 @@ export class GameEngine {
   start() {
     sound.init();
     this.started = true;
+    sound.speak('देसी नगर में आपका स्वागत है');
     this.callbacks.onToast('देसी नगर में आपका स्वागत है! 🇮🇳');
   }
 
@@ -160,10 +171,96 @@ export class GameEngine {
         rotY: activeObj.rotation.y,
       },
       target: this.missions.getTarget(),
+      customWaypoint: this.customWaypoint,
+      gpsPath: this.gpsPath,
       landmarks: this.landmarks,
       vehicles: this.vehicles.map((v) => ({ x: v.mesh.position.x, z: v.mesh.position.z })),
       police: this.traffic.policeCars.map((p) => ({ x: p.mesh.position.x, z: p.mesh.position.z })),
     };
+  }
+
+  setCustomWaypoint(wp) {
+    this.customWaypoint = wp;
+    if (wp) {
+      const activeObj = this.player.inVehicle ? this.player.inVehicle.mesh : this.player.group;
+      this._rebuildGpsVisuals(activeObj.position.x, activeObj.position.z);
+      sound.speak(`रास्ता सेट हो गया: ${wp.name}`);
+      this.callbacks.onToast(`🧭 रास्ता सेट: ${wp.name} — नीली लाइन को फॉलो करें!`);
+    } else {
+      this.gpsPath = [];
+      this._clearGpsGroup();
+    }
+    this.callbacks.onWaypointChange?.(wp);
+  }
+
+  _clearGpsGroup() {
+    while (this.gpsGroup.children.length > 0) {
+      const child = this.gpsGroup.children[0];
+      this.gpsGroup.remove(child);
+      if (child.geometry) child.geometry.dispose();
+    }
+  }
+
+  _rebuildGpsVisuals(px, pz) {
+    this._clearGpsGroup();
+    if (!this.customWaypoint) return;
+
+    const pts = computeRoadPath(px, pz, this.customWaypoint.x, this.customWaypoint.z);
+    this.gpsPath = pts;
+
+    const ribbonMat = new THREE.MeshBasicMaterial({
+      color: 0x06b6d4,
+      transparent: true,
+      opacity: 0.78,
+    });
+    const arrowMat = new THREE.MeshBasicMaterial({ color: 0x67e8f9 });
+
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const len = Math.hypot(dx, dz);
+      if (len < 1) continue;
+
+      const angle = Math.atan2(dx, dz);
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.14, len), ribbonMat);
+      seg.position.set((a.x + b.x) / 2, 0.25, (a.z + b.z) / 2);
+      seg.rotation.y = angle;
+      this.gpsGroup.add(seg);
+
+      // Floating directional chevrons along the segment
+      const step = 28;
+      for (let d = 14; d < len - 6; d += step) {
+        const t = d / len;
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.4, 4), arrowMat);
+        cone.rotation.x = Math.PI / 2;
+        cone.rotation.z = -angle;
+        cone.position.set(a.x + dx * t, 1.3, a.z + dz * t);
+        this.gpsGroup.add(cone);
+      }
+    }
+
+    // Destination Beacon
+    const destRing = new THREE.Mesh(
+      new THREE.RingGeometry(3.2, 4.2, 24),
+      new THREE.MeshBasicMaterial({ color: 0x06b6d4, side: THREE.DoubleSide })
+    );
+    destRing.rotation.x = -Math.PI / 2;
+    destRing.position.set(this.customWaypoint.x, 0.26, this.customWaypoint.z);
+    this.gpsGroup.add(destRing);
+
+    const destBeam = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.8, 1.8, 45, 16, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0x22d3ee,
+        transparent: true,
+        opacity: 0.32,
+        side: THREE.DoubleSide,
+      })
+    );
+    destBeam.position.set(this.customWaypoint.x, 22.5, this.customWaypoint.z);
+    this.gpsGroup.add(destBeam);
   }
 
   spawnAndEnterVehicle(type, colorNum) {
@@ -263,6 +360,39 @@ export class GameEngine {
       ctx.fillRect(vx - 2, vy - 2, 4, 4);
     });
 
+    // Draw GPS Route on Minimap
+    if (this.gpsPath.length > 1) {
+      ctx.strokeStyle = '#06b6d4';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      this.gpsPath.forEach((pt, idx) => {
+        const mx = cx + (pt.x - activePos.x) * scale;
+        const my = cy + (pt.z - activePos.z) * scale;
+        if (idx === 0) ctx.moveTo(mx, my);
+        else ctx.lineTo(mx, my);
+      });
+      ctx.stroke();
+    }
+
+    // Draw custom GPS waypoint if set
+    if (this.customWaypoint) {
+      let wx = (this.customWaypoint.x - activePos.x) * scale;
+      let wy = (this.customWaypoint.z - activePos.z) * scale;
+      const wDist = Math.hypot(wx, wy);
+      const maxR = w / 2 - 8;
+      if (wDist > maxR) {
+        wx = (wx / wDist) * maxR;
+        wy = (wy / wDist) * maxR;
+      }
+      ctx.fillStyle = '#06b6d4';
+      ctx.beginPath();
+      ctx.arc(cx + wx, cy + wy, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
     // Draw mission target (clamped to radar edge if far)
     let dx = (targetPos.x - activePos.x) * scale;
     let dy = (targetPos.z - activePos.z) * scale;
@@ -358,6 +488,24 @@ export class GameEngine {
           this.callbacks.onMissionChange(nextName);
         }
       );
+
+      // Update GPS Waypoint path & arrival
+      if (this.customWaypoint) {
+        const distToWp = Math.hypot(
+          this.customWaypoint.x - activePos.x,
+          this.customWaypoint.z - activePos.z
+        );
+        if (distToWp < 16) {
+          const reachedName = this.customWaypoint.name;
+          this.setCustomWaypoint(null);
+          sound.playMissionComplete();
+          sound.speak(`आप ${reachedName} पर पहुँच गए हैं`);
+          this.callbacks.onToast(`📍 आप ${reachedName} पर पहुँच गए!`);
+        } else if (now - this.lastGpsUpdate > 450) {
+          this.lastGpsUpdate = now;
+          this._rebuildGpsVisuals(activePos.x, activePos.z);
+        }
+      }
 
       // Smooth Orbit Camera
       const baseDist = (this.player.inVehicle ? 11.5 : 7.5) * this.camZoom;

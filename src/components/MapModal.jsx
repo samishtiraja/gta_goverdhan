@@ -1,8 +1,9 @@
 import React, { useEffect, useRef } from 'react';
-import { X, MapPin, Navigation } from 'lucide-react';
+import { X, MapPin, Navigation, Trash2 } from 'lucide-react';
 import { CITY_BOUND, ROAD_COORDS } from '../game/world.js';
+import { computeRoadPath } from '../game/gps.js';
 
-export default function MapModal({ isOpen, onClose, snapshot }) {
+export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, onClearWaypoint }) {
   const canvasRef = useRef(null);
 
   useEffect(() => {
@@ -18,18 +19,16 @@ export default function MapModal({ isOpen, onClose, snapshot }) {
     const toX = (wx) => pad + (wx + CITY_BOUND) * scale;
     const toY = (wz) => pad + (wz + CITY_BOUND) * scale;
 
-    // Background
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(0, 0, w, h);
 
-    // City Terrain
     ctx.fillStyle = '#1e3a2f';
     ctx.fillRect(pad, pad, drawSize, drawSize);
     ctx.strokeStyle = '#ff9933';
     ctx.lineWidth = 2;
     ctx.strokeRect(pad, pad, drawSize, drawSize);
 
-    // Roads (11x11 Grid)
+    // Roads
     ctx.fillStyle = '#334155';
     ROAD_COORDS.forEach((rc) => {
       const rx = toX(rc);
@@ -58,13 +57,47 @@ export default function MapModal({ isOpen, onClose, snapshot }) {
       ctx.fill();
     });
 
-    // Landmarks with Hindi Labels
+    // Draw GPS Route if customWaypoint is set
+    if (snapshot.customWaypoint) {
+      const path = computeRoadPath(
+        snapshot.playerPos.x,
+        snapshot.playerPos.z,
+        snapshot.customWaypoint.x,
+        snapshot.customWaypoint.z
+      );
+      ctx.save();
+      ctx.strokeStyle = '#06b6d4';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([8, 5]);
+      ctx.beginPath();
+      path.forEach((pt, idx) => {
+        if (idx === 0) ctx.moveTo(toX(pt.x), toY(pt.z));
+        else ctx.lineTo(toX(pt.x), toY(pt.z));
+      });
+      ctx.stroke();
+      ctx.restore();
+
+      const wx = toX(snapshot.customWaypoint.x);
+      const wy = toY(snapshot.customWaypoint.z);
+      ctx.strokeStyle = '#67e8f9';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(wx, wy, 11, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#06b6d4';
+      ctx.beginPath();
+      ctx.arc(wx, wy, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Landmarks
     ctx.font = 'bold 11px "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
     snapshot.landmarks.forEach((lm) => {
       const lx = toX(lm.x);
       const ly = toY(lm.z);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
       const textWidth = ctx.measureText(lm.name).width;
       ctx.fillRect(lx - textWidth / 2 - 4, ly - 18, textWidth + 8, 16);
 
@@ -77,7 +110,7 @@ export default function MapModal({ isOpen, onClose, snapshot }) {
       ctx.fill();
     });
 
-    // Mission Target Beacon
+    // Mission Target
     const tx = toX(snapshot.target.x);
     const ty = toY(snapshot.target.z);
     ctx.strokeStyle = '#22c55e';
@@ -91,7 +124,7 @@ export default function MapModal({ isOpen, onClose, snapshot }) {
     ctx.arc(tx, ty, 5.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Player Position + Direction Arrow
+    // Player Arrow
     const px = toX(snapshot.playerPos.x);
     const py = toY(snapshot.playerPos.z);
     ctx.save();
@@ -113,6 +146,30 @@ export default function MapModal({ isOpen, onClose, snapshot }) {
 
   if (!isOpen || !snapshot) return null;
 
+  const handleCanvasClick = (e) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const cx = (e.clientX - rect.left) * scaleX;
+    const cy = (e.clientY - rect.top) * scaleY;
+
+    const pad = 24;
+    const drawSize = canvas.width - pad * 2;
+    const worldX = ((cx - pad) / drawSize) * (CITY_BOUND * 2) - CITY_BOUND;
+    const worldZ = ((cy - pad) / drawSize) * (CITY_BOUND * 2) - CITY_BOUND;
+
+    const clampedX = Math.max(-CITY_BOUND, Math.min(CITY_BOUND, worldX));
+    const clampedZ = Math.max(-CITY_BOUND, Math.min(CITY_BOUND, worldZ));
+
+    onSelectWaypoint({
+      x: clampedX,
+      z: clampedZ,
+      name: 'चुना हुआ स्थान (Custom Pin)',
+    });
+  };
+
   const distMeters = Math.round(
     Math.hypot(
       snapshot.target.x - snapshot.playerPos.x,
@@ -126,25 +183,65 @@ export default function MapModal({ isOpen, onClose, snapshot }) {
         <div className="garage-header">
           <div>
             <h2>
-              <MapPin size={22} /> देसी नगर — पूरा मैप (2.1 km × 2.1 km)
+              <MapPin size={22} /> देसी नगर — पूरा मैप (रास्ता चुनने के लिए क्लिक करें)
             </h2>
             <p>
-              <Navigation size={13} className="inline-icon" /> अगला मिशन:{' '}
+              <Navigation size={13} className="inline-icon" /> मिशन:{' '}
               <b style={{ color: '#4ade80' }}>{snapshot.target.name}</b> ({distMeters}m दूर)
             </p>
           </div>
-          <button className="close-btn" onClick={onClose} title="बंद करें (M / Esc)">
-            <X size={20} />
+          <div className="garage-right-head">
+            {snapshot.customWaypoint && (
+              <button className="btn-clear-gps" onClick={onClearWaypoint}>
+                <Trash2 size={14} /> रास्ता हटाएं
+              </button>
+            )}
+            <button className="close-btn" onClick={onClose} title="बंद करें (M / Esc)">
+              <X size={20} />
+            </button>
+          </div>
+        </div>
+
+        {/* Quick Destination Pills */}
+        <div className="quick-locs">
+          <button
+            className="loc-pill mission"
+            onClick={() =>
+              onSelectWaypoint({
+                x: snapshot.target.x,
+                z: snapshot.target.z,
+                name: snapshot.target.name,
+              })
+            }
+          >
+            🟢 मिशन पॉइंट
           </button>
+          {snapshot.landmarks.map((lm) => (
+            <button
+              key={lm.name}
+              className="loc-pill"
+              onClick={() => onSelectWaypoint({ x: lm.x, z: lm.z, name: lm.name })}
+            >
+              {lm.name}
+            </button>
+          ))}
         </div>
 
         <div className="map-canvas-wrap">
-          <canvas ref={canvasRef} width={640} height={640} className="full-map-canvas" />
+          <canvas
+            ref={canvasRef}
+            width={640}
+            height={640}
+            className="full-map-canvas clickable"
+            onClick={handleCanvasClick}
+            title="रास्ता सेट करने के लिए मैप पर कहीं भी क्लिक करें"
+          />
         </div>
 
         <div className="map-legend">
-          <span><i className="dot orange" /> आप (Player)</span>
-          <span><i className="dot green" /> मिशन पॉइंट</span>
+          <span><i className="dot orange" /> आप</span>
+          <span><i className="dot cyan" /> चुना हुआ रास्ता (GPS)</span>
+          <span><i className="dot green" /> मिशन</span>
           <span><i className="dot yellow" /> गाड़ियाँ</span>
           <span><i className="dot blue" /> पुलिस</span>
           <span className="map-hint">बंद करने के लिए <b>M</b> या <b>Esc</b> दबाएं</span>

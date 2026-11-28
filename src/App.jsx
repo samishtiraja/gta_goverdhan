@@ -34,6 +34,7 @@ export default function App() {
   const [selectedColor, setSelectedColor] = useState(PAINT_COLORS[0]);
   const [wantedLevel, setWantedLevel] = useState(0);
   const [missionName, setMissionName] = useState('');
+  const [activeWaypoint, setActiveWaypoint] = useState(null);
   const [toast, setToast] = useState('');
   const [muted, setMuted] = useState(false);
   const [hudState, setHudState] = useState({
@@ -65,6 +66,7 @@ export default function App() {
       onScore: (pts) => setMoney((prev) => prev + pts),
       onWantedChange: (lvl) => setWantedLevel(lvl),
       onMissionChange: (name) => setMissionName(name),
+      onWaypointChange: (wp) => setActiveWaypoint(wp),
       onToast: (msg) => showToast(msg),
       onHudUpdate: (next) => {
         setHudState((prev) => {
@@ -154,6 +156,20 @@ export default function App() {
     engineRef.current?.spawnAndEnterVehicle(veh.id, selectedColor.num);
   };
 
+  const handleSelectWaypoint = (wp) => {
+    engineRef.current?.setCustomWaypoint(wp);
+    if (engineRef.current) {
+      setMapSnapshot(engineRef.current.getMapSnapshot());
+    }
+  };
+
+  const handleClearWaypoint = () => {
+    engineRef.current?.setCustomWaypoint(null);
+    if (engineRef.current) {
+      setMapSnapshot(engineRef.current.getMapSnapshot());
+    }
+  };
+
   return (
     <div className="app-root">
       <div ref={containerRef} className="game-container" />
@@ -211,6 +227,11 @@ export default function App() {
             <div className="panel location-panel">
               <div className="loc-title">📍 देसी नगर (Desi Nagar)</div>
               <div className="mission-box">मिशन: हरी रोशनी तक जाएं — {missionName}</div>
+              {activeWaypoint && (
+                <div className="gps-hud-line">
+                  🧭 GPS रास्ता: <b>{activeWaypoint.name}</b>
+                </div>
+              )}
             </div>
           </div>
 
@@ -287,6 +308,8 @@ export default function App() {
         isOpen={mapOpen}
         onClose={() => setMapOpen(false)}
         snapshot={mapSnapshot}
+        onSelectWaypoint={handleSelectWaypoint}
+        onClearWaypoint={handleClearWaypoint}
       />
     </div>
   );
