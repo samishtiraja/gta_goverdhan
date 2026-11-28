@@ -269,32 +269,51 @@ function buildHotel(scene, colliders, x, z, name) {
 }
 
 function buildBusStand(scene, colliders, x, z, name) {
-  // Aligned with Mathura - Govardhan Rd (-0.35 rad)
+  // Aligned with MDR94W / Mathura-Govardhan Rd (-0.35 rad)
   const yardGroup = new THREE.Group();
   yardGroup.position.set(x, 0, z);
   yardGroup.rotation.y = -0.35;
 
+  const sandstoneColor = '#b45342';
+  const sandstoneMat = new THREE.MeshLambertMaterial({ color: 0xb45342 });
+  const trimMat = new THREE.MeshLambertMaterial({ color: 0xfef3c7 });
+
   // Paved Bus Stand Yard Floor
   const yardFloor = new THREE.Mesh(
-    new THREE.BoxGeometry(34, 0.14, 52),
+    new THREE.BoxGeometry(36, 0.14, 54),
     new THREE.MeshLambertMaterial({ color: 0x475569 })
   );
   yardFloor.position.set(0, 0.07, 0);
   yardFloor.receiveShadow = true;
   yardGroup.add(yardFloor);
 
-  // Center Divider splitting the Bus Parking Yard into 2 lanes
+  // Center Yellow-Black Divider + Tall High-Mast Light Pole (exact match to Street View)
   const divider = new THREE.Mesh(
-    new THREE.BoxGeometry(1.2, 0.36, 36),
+    new THREE.BoxGeometry(1.4, 0.4, 34),
     new THREE.MeshLambertMaterial({ color: 0xfacc15 })
   );
-  divider.position.set(0, 0.18, 2);
+  divider.position.set(0, 0.2, 2);
   divider.castShadow = true;
   yardGroup.add(divider);
 
-  // White painted diagonal Bus Parking Bay lines on both sides of divider
+  const highMast = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.22, 0.35, 22, 10),
+    new THREE.MeshLambertMaterial({ color: 0xe2e8f0 })
+  );
+  highMast.position.set(0, 11, -13);
+  highMast.castShadow = true;
+  yardGroup.add(highMast);
+
+  const mastLights = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.4, 1.4, 0.5, 12),
+    new THREE.MeshBasicMaterial({ color: 0xfef08a })
+  );
+  mastLights.position.set(0, 22, -13);
+  yardGroup.add(mastLights);
+
+  // White Bus Bay Lines
   const lineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
-  for (let bz = -14; bz <= 16; bz += 8) {
+  for (let bz = -12; bz <= 16; bz += 8) {
     const bayLeft = new THREE.Mesh(new THREE.BoxGeometry(9, 0.16, 0.28), lineMat);
     bayLeft.position.set(-7, 0.08, bz);
     bayLeft.rotation.y = 0.35;
@@ -306,50 +325,78 @@ function buildBusStand(scene, colliders, x, z, name) {
     yardGroup.add(bayRight);
   }
 
-  // Enquiry / Ticket Counter Booth in the yard
+  // Grand 3-Story Red Sandstone Multilevel Parking / Terminal Building (Right side in Street View)
+  const parkingTex = getFacadeTexture(sandstoneColor, 'house');
+  const mainBldg = new THREE.Mesh(
+    new THREE.BoxGeometry(22, 16, 44),
+    new THREE.MeshLambertMaterial({ map: parkingTex })
+  );
+  mainBldg.position.set(-28, 8, 2);
+  mainBldg.castShadow = true;
+  mainBldg.receiveShadow = true;
+  yardGroup.add(mainBldg);
+
+  // Two Rooftop Square Chhatri Towers (from Street View photo)
+  [-12, 12].forEach((tz) => {
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(6, 4.5, 6), sandstoneMat);
+    tower.position.set(-24, 18.2, tz);
+    tower.castShadow = true;
+    yardGroup.add(tower);
+
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.5, 6.4), trimMat);
+    trim.position.set(-24, 20.6, tz);
+    yardGroup.add(trim);
+  });
+
+  // Ground-floor Veranda Awning
+  const veranda = new THREE.Mesh(new THREE.BoxGeometry(5, 0.5, 42), sandstoneMat);
+  veranda.position.set(-15, 4.2, 2);
+  yardGroup.add(veranda);
+
+  // Low Red Sandstone Arcade + Domed Chhatri Pavilion (Left side in Street View)
+  const arcade = new THREE.Mesh(new THREE.BoxGeometry(8, 5, 36), sandstoneMat);
+  arcade.position.set(22, 2.5, 4);
+  arcade.castShadow = true;
+  yardGroup.add(arcade);
+
+  const domeBase = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 4, 8), sandstoneMat);
+  domeBase.position.set(20, 2, -16);
+  yardGroup.add(domeBase);
+
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(3.3, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+    sandstoneMat
+  );
+  dome.position.set(20, 4.2, -16);
+  yardGroup.add(dome);
+
+  // Enquiry Booth in the yard
   const enquiryBody = new THREE.Mesh(
-    new THREE.BoxGeometry(6, 3.6, 5),
+    new THREE.BoxGeometry(5, 3.4, 4.5),
     new THREE.MeshLambertMaterial({ color: 0xfef3c7 })
   );
-  enquiryBody.position.set(-2, 1.8, -19);
-  enquiryBody.castShadow = true;
+  enquiryBody.position.set(-4, 1.7, -18);
   yardGroup.add(enquiryBody);
 
-  const enquiryRoof = new THREE.Mesh(
-    new THREE.BoxGeometry(7, 0.5, 6),
-    new THREE.MeshLambertMaterial({ color: 0x2563eb })
-  );
-  enquiryRoof.position.set(-2, 3.85, -19);
-  enquiryRoof.castShadow = true;
-  yardGroup.add(enquiryRoof);
-
-  // Building & side road on the opposite side
-  const sideBldg = new THREE.Mesh(
-    new THREE.BoxGeometry(14, 8, 36),
-    new THREE.MeshLambertMaterial({ map: getFacadeTexture('#f1f5f9', 'shop') })
-  );
-  sideBldg.position.set(-24, 4, 2);
-  sideBldg.castShadow = true;
-  sideBldg.receiveShadow = true;
-  yardGroup.add(sideBldg);
-
-  // Road emerging along the building
+  // Side road along the building
   const sideRoad = new THREE.Mesh(
     new THREE.BoxGeometry(8, 0.15, 58),
     new THREE.MeshLambertMaterial({ color: 0x2b2d42 })
   );
-  sideRoad.position.set(-36, 0.075, 2);
+  sideRoad.position.set(-44, 0.075, 2);
   sideRoad.receiveShadow = true;
   yardGroup.add(sideRoad);
 
   scene.add(yardGroup);
 
-  // Signboards for Bus Stand & Enquiry
+  // Signboards
   addSignPost(scene, x + 6, z - 24, 6.2, name, '#fbbf24');
   addSignPost(scene, x - 6, z - 16, 5.2, '🎫 पूछताछ केंद्र (Enquiry)', '#60a5fa');
+  addSignPost(scene, x - 26, z - 14, 18.0, '🅿️ मल्टीलेवल कार पार्किंग', '#fde047');
 
-  // Collider for the side building
-  colliders.push({ minX: x - 32, maxX: x - 16, minZ: z - 16, maxZ: z + 20 });
+  // Colliders for both sandstone buildings
+  colliders.push({ minX: x - 39, maxX: x - 16, minZ: z - 20, maxZ: z + 24 });
+  colliders.push({ minX: x + 17, maxX: x + 27, minZ: z - 18, maxZ: z + 22 });
 }
 
 export function getBusStandSpawn() {
