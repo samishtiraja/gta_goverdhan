@@ -278,6 +278,15 @@ function buildBusStand(scene, colliders, x, z, name) {
   const sandstoneMat = new THREE.MeshLambertMaterial({ color: 0xb45342 });
   const trimMat = new THREE.MeshLambertMaterial({ color: 0xfef3c7 });
 
+  // Wide Paved Concrete Plaza covering Bus Stand & Road Frontage (Zero green grass gap!)
+  const plazaFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(105, 0.11, 96),
+    new THREE.MeshLambertMaterial({ color: 0x64748b })
+  );
+  plazaFloor.position.set(-4, 0.055, -20);
+  plazaFloor.receiveShadow = true;
+  yardGroup.add(plazaFloor);
+
   // Paved Bus Stand Yard Floor
   const yardFloor = new THREE.Mesh(
     new THREE.BoxGeometry(36, 0.14, 54),
@@ -325,32 +334,32 @@ function buildBusStand(scene, colliders, x, z, name) {
     yardGroup.add(bayRight);
   }
 
-  // Grand 3-Story Red Sandstone Multilevel Parking / Terminal Building (Right side in Street View)
+  // Grand 3-Story Red Sandstone Multilevel Parking / Terminal Building (right on road edge)
   const parkingTex = getFacadeTexture(sandstoneColor, 'house');
   const mainBldg = new THREE.Mesh(
-    new THREE.BoxGeometry(22, 16, 44),
+    new THREE.BoxGeometry(22, 16, 48),
     new THREE.MeshLambertMaterial({ map: parkingTex })
   );
-  mainBldg.position.set(-28, 8, 2);
+  mainBldg.position.set(-22, 8, -8);
   mainBldg.castShadow = true;
   mainBldg.receiveShadow = true;
   yardGroup.add(mainBldg);
 
   // Two Rooftop Square Chhatri Towers (from Street View photo)
-  [-12, 12].forEach((tz) => {
+  [-22, 4].forEach((tz) => {
     const tower = new THREE.Mesh(new THREE.BoxGeometry(6, 4.5, 6), sandstoneMat);
-    tower.position.set(-24, 18.2, tz);
+    tower.position.set(-18, 18.2, tz);
     tower.castShadow = true;
     yardGroup.add(tower);
 
     const trim = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.5, 6.4), trimMat);
-    trim.position.set(-24, 20.6, tz);
+    trim.position.set(-18, 20.6, tz);
     yardGroup.add(trim);
   });
 
   // Ground-floor Veranda Awning
-  const veranda = new THREE.Mesh(new THREE.BoxGeometry(5, 0.5, 42), sandstoneMat);
-  veranda.position.set(-15, 4.2, 2);
+  const veranda = new THREE.Mesh(new THREE.BoxGeometry(5, 0.5, 46), sandstoneMat);
+  veranda.position.set(-9, 4.2, -8);
   yardGroup.add(veranda);
 
   // Low Red Sandstone Arcade + Domed Chhatri Pavilion (Left side in Street View)
@@ -386,6 +395,84 @@ function buildBusStand(scene, colliders, x, z, name) {
   sideRoad.position.set(-44, 0.075, 2);
   sideRoad.receiveShadow = true;
   yardGroup.add(sideRoad);
+
+  // --- Opposite Side of Mathura-Govardhan Rd (flush with paved plaza, zero green gap) ---
+  // 1. Divine Restaurant (Left side across the road)
+  const divineBody = new THREE.Mesh(
+    new THREE.BoxGeometry(14, 6.5, 12),
+    new THREE.MeshLambertMaterial({ color: 0x292524 })
+  );
+  divineBody.position.set(-14, 3.25, -66);
+  divineBody.castShadow = true;
+  yardGroup.add(divineBody);
+
+  const divineSign = new THREE.Mesh(
+    new THREE.BoxGeometry(13.5, 2.4, 0.4),
+    new THREE.MeshBasicMaterial({ map: makeSignTexture('🍽️ Divine Restaurant', '#1c1917', '#fbbf24') })
+  );
+  divineSign.position.set(-14, 5.2, -59.8);
+  yardGroup.add(divineSign);
+
+  const greenTurf = new THREE.Mesh(
+    new THREE.BoxGeometry(12, 0.08, 3.5),
+    new THREE.MeshLambertMaterial({ color: 0x16a34a })
+  );
+  greenTurf.position.set(-14, 0.08, -58.2);
+  yardGroup.add(greenTurf);
+
+  // Tall Roadside Billboard beside Divine Restaurant
+  const bbPole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.25, 0.3, 10, 8),
+    new THREE.MeshLambertMaterial({ color: 0x475569 })
+  );
+  bbPole.position.set(-25, 5, -63);
+  yardGroup.add(bbPole);
+
+  const bbBoard = new THREE.Mesh(
+    new THREE.BoxGeometry(8, 4.5, 0.35),
+    new THREE.MeshBasicMaterial({ map: makeSignTexture('श्री गिरिराज जी धाम', '#fef08a', '#b91c1c') })
+  );
+  bbBoard.position.set(-25, 8.2, -63);
+  yardGroup.add(bbBoard);
+
+  // 2. Red-Terracotta 3-Story Building + Boundary Wall + Blue Dolphin Banner
+  const terraMat = new THREE.MeshLambertMaterial({ color: 0xb94a3e });
+  const terraBldg = new THREE.Mesh(new THREE.BoxGeometry(20, 13, 14), terraMat);
+  terraBldg.position.set(12, 6.5, -70);
+  terraBldg.castShadow = true;
+  yardGroup.add(terraBldg);
+
+  const terraWall = new THREE.Mesh(
+    new THREE.BoxGeometry(26, 2.8, 0.6),
+    new THREE.MeshLambertMaterial({ color: 0xc2594d })
+  );
+  terraWall.position.set(12, 1.4, -61.5);
+  terraWall.castShadow = true;
+  yardGroup.add(terraWall);
+
+  const dolphinBanner = new THREE.Mesh(
+    new THREE.BoxGeometry(14, 3.4, 0.3),
+    new THREE.MeshBasicMaterial({ map: makeSignTexture('🐬 DOLPHIN WATER PARK', '#0284c7', '#ffffff') })
+  );
+  dolphinBanner.position.set(14, 4.6, -61);
+  yardGroup.add(dolphinBanner);
+
+  // 3. Roadside Fruit Carts (on the far sidewalk edge, off the asphalt)
+  [-6, 10].forEach((tx) => {
+    const cart = new THREE.Mesh(
+      new THREE.BoxGeometry(3.2, 1.1, 2.0),
+      new THREE.MeshLambertMaterial({ color: 0xdc2626 })
+    );
+    cart.position.set(tx, 0.85, -58.5);
+    yardGroup.add(cart);
+
+    const canopy = new THREE.Mesh(
+      new THREE.BoxGeometry(3.8, 0.18, 2.6),
+      new THREE.MeshLambertMaterial({ color: 0xfacc15 })
+    );
+    canopy.position.set(tx, 2.6, -58.5);
+    yardGroup.add(canopy);
+  });
 
   scene.add(yardGroup);
 
