@@ -268,15 +268,139 @@ function buildHotel(scene, colliders, x, z, name) {
   colliders.push({ minX: x - 10, maxX: x + 10, minZ: z - 8, maxZ: z + 8 });
 }
 
+function makeSandstoneParkingTexture(style = 'bay') {
+  const key = `sandstone_parking_${style}`;
+  if (facadeTextureCache.has(key)) return facadeTextureCache.get(key);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+
+  // Warm dusty terracotta/red sandstone base matching Govardhan Bus Stand
+  ctx.fillStyle = '#b45a4a';
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Subtle stone block texture
+  ctx.strokeStyle = 'rgba(80, 25, 18, 0.14)';
+  ctx.lineWidth = 1;
+  for (let y = 0; y < 256; y += 16) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(256, y);
+    ctx.stroke();
+  }
+
+  // Cream/off-white horizontal cornice bands for 3 stories
+  const bandYs = [4, 86, 168, 246];
+  for (const by of bandYs) {
+    ctx.fillStyle = '#f5e6d3';
+    ctx.fillRect(0, by, 256, 7);
+    ctx.fillStyle = 'rgba(0,0,0,0.15)';
+    ctx.fillRect(0, by + 7, 256, 3);
+  }
+
+  // Framed windows across 3 floors
+  const cols = style === 'recessed' ? 6 : 4;
+  const stepX = 256 / cols;
+  for (let row = 0; row < 3; row++) {
+    const wy = 24 + row * 82;
+    const winW = style === 'recessed' ? 22 : 34;
+    const winH = style === 'recessed' ? 30 : 38;
+    for (let col = 0; col < cols; col++) {
+      const wx = col * stepX + (stepX - winW) / 2;
+      // Outer cream sandstone frame
+      ctx.fillStyle = '#f5e6d3';
+      ctx.fillRect(wx - 4, wy - 4, winW + 8, winH + 8);
+      // Dark window recess
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(wx, wy, winW, winH);
+      // Inner white mullion
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(wx + winW / 2 - 1, wy, 2, winH);
+      ctx.fillRect(wx, wy + winH / 2 - 1, winW, 2);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  facadeTextureCache.set(key, tex);
+  return tex;
+}
+
+function buildParkedEvBus(x, z, rotY) {
+  const bus = new THREE.Group();
+  bus.position.set(x, 0, z);
+  bus.rotation.y = rotY;
+
+  const bodyMat = new THREE.MeshLambertMaterial({ color: 0xf59e0b }); // Bright orange-yellow EV bus
+  const roofMat = new THREE.MeshLambertMaterial({ color: 0xfef3c7 });
+  const glassMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+  const bumperMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.3, 9.2), bodyMat);
+  body.position.y = 1.65;
+  body.castShadow = true;
+  bus.add(body);
+
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.22, 8.9), roofMat);
+  roof.position.y = 2.9;
+  bus.add(roof);
+
+  // Front & rear windshields
+  const frontGlass = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.15, 0.12), glassMat);
+  frontGlass.position.set(0, 2.05, 4.61);
+  bus.add(frontGlass);
+
+  // Side windows strip
+  [-1.31, 1.31].forEach((sx) => {
+    const sideGlass = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.85, 7.6), glassMat);
+    sideGlass.position.set(sx, 2.05, -0.1);
+    bus.add(sideGlass);
+  });
+
+  // LED route board
+  const routeBoard = new THREE.Mesh(
+    new THREE.BoxGeometry(1.7, 0.28, 0.14),
+    new THREE.MeshBasicMaterial({ color: 0xfef08a })
+  );
+  routeBoard.position.set(0, 2.7, 4.62);
+  bus.add(routeBoard);
+
+  // Bumpers & 4 wheels
+  const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.35, 0.25), bumperMat);
+  frontBumper.position.set(0, 0.65, 4.65);
+  bus.add(frontBumper);
+
+  const wheelGeo = new THREE.CylinderGeometry(0.48, 0.48, 0.32, 12);
+  const wheelMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
+  [
+    [-1.25, 0.48, 2.7],
+    [1.25, 0.48, 2.7],
+    [-1.25, 0.48, -2.7],
+    [1.25, 0.48, -2.7],
+  ].forEach(([wx, wy, wz]) => {
+    const w = new THREE.Mesh(wheelGeo, wheelMat);
+    w.rotation.z = Math.PI / 2;
+    w.position.set(wx, wy, wz);
+    bus.add(w);
+  });
+
+  return bus;
+}
+
 function buildBusStand(scene, colliders, x, z, name) {
   // Aligned with MDR94W / Mathura-Govardhan Rd (-0.35 rad)
   const yardGroup = new THREE.Group();
   yardGroup.position.set(x, 0, z);
   yardGroup.rotation.y = -0.35;
 
-  const sandstoneColor = '#b45342';
-  const sandstoneMat = new THREE.MeshLambertMaterial({ color: 0xb45342 });
-  const trimMat = new THREE.MeshLambertMaterial({ color: 0xfef3c7 });
+  const sandstoneMat = new THREE.MeshLambertMaterial({ color: 0xb45a4a });
+  const trimMat = new THREE.MeshLambertMaterial({ color: 0xf5e6d3 });
+  const bayTex = makeSandstoneParkingTexture('bay');
+  const recessedTex = makeSandstoneParkingTexture('recessed');
+  const bayMat = new THREE.MeshLambertMaterial({ map: bayTex });
+  const recessedMat = new THREE.MeshLambertMaterial({ map: recessedTex });
 
   // Wide Paved Concrete Plaza covering Bus Stand & Road Frontage (Zero green grass gap!)
   const plazaFloor = new THREE.Mesh(
@@ -296,17 +420,32 @@ function buildBusStand(scene, colliders, x, z, name) {
   yardFloor.receiveShadow = true;
   yardGroup.add(yardFloor);
 
-  // Center Yellow-Black Divider + Tall High-Mast Light Pole (exact match to Street View)
-  const divider = new THREE.Mesh(
-    new THREE.BoxGeometry(1.4, 0.4, 34),
-    new THREE.MeshLambertMaterial({ color: 0xfacc15 })
-  );
-  divider.position.set(0, 0.2, 2);
-  divider.castShadow = true;
-  yardGroup.add(divider);
+  // Yellow-Black Striped High-Mast Curb Base + Divider (matches Street View foreground)
+  const yellowMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+  const blackMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+  for (let i = 0; i < 6; i++) {
+    const seg = new THREE.Mesh(
+      new THREE.BoxGeometry(1.8, 0.55, 2.2),
+      i % 2 === 0 ? yellowMat : blackMat
+    );
+    seg.position.set(0, 0.28, -14 + i * 2.2);
+    seg.castShadow = true;
+    yardGroup.add(seg);
+  }
+
+  // Yellow-Black Striped MDR94W Road Divider along road frontage
+  for (let dx = -38; dx <= 34; dx += 3.0) {
+    const divSeg = new THREE.Mesh(
+      new THREE.BoxGeometry(3.0, 0.45, 1.1),
+      Math.floor(dx / 3) % 2 === 0 ? yellowMat : blackMat
+    );
+    divSeg.position.set(dx, 0.23, -44);
+    divSeg.castShadow = true;
+    yardGroup.add(divSeg);
+  }
 
   const highMast = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.22, 0.35, 22, 10),
+    new THREE.CylinderGeometry(0.22, 0.38, 22, 10),
     new THREE.MeshLambertMaterial({ color: 0xe2e8f0 })
   );
   highMast.position.set(0, 11, -13);
@@ -334,33 +473,89 @@ function buildBusStand(scene, colliders, x, z, name) {
     yardGroup.add(bayRight);
   }
 
-  // Grand 3-Story Red Sandstone Multilevel Parking / Terminal Building (right on road edge)
-  const parkingTex = getFacadeTexture(sandstoneColor, 'house');
-  const mainBldg = new THREE.Mesh(
-    new THREE.BoxGeometry(22, 16, 48),
-    new THREE.MeshLambertMaterial({ map: parkingTex })
-  );
-  mainBldg.position.set(-22, 8, -8);
+  // Grand 3-Story Red Sandstone Multilevel Parking / Terminal Building
+  // Recessed core block
+  const mainBldg = new THREE.Mesh(new THREE.BoxGeometry(20, 16, 46), recessedMat);
+  mainBldg.position.set(-23, 8, -8);
   mainBldg.castShadow = true;
   mainBldg.receiveShadow = true;
   yardGroup.add(mainBldg);
 
-  // Two Rooftop Square Chhatri Towers (from Street View photo)
-  [-22, 4].forEach((tz) => {
-    const tower = new THREE.Mesh(new THREE.BoxGeometry(6, 4.5, 6), sandstoneMat);
-    tower.position.set(-18, 18.2, tz);
+  // 3 Projecting Front Bays (gives the stepped Street View silhouette)
+  [-24, -10, 6].forEach((bz) => {
+    const bay = new THREE.Mesh(new THREE.BoxGeometry(5.5, 16.4, 10.5), bayMat);
+    bay.position.set(-13.5, 8.2, bz);
+    bay.castShadow = true;
+    bay.receiveShadow = true;
+    yardGroup.add(bay);
+  });
+
+  // Curved / Rounded Road-Facing Corner on the -z, +x edge
+  const cornerCyl = new THREE.Mesh(
+    new THREE.CylinderGeometry(4.5, 4.5, 16.4, 16),
+    bayMat
+  );
+  cornerCyl.position.set(-15.5, 8.2, -29);
+  cornerCyl.castShadow = true;
+  yardGroup.add(cornerCyl);
+
+  // Road-facing (-z) High Hindi Signboard on the Parking Wall
+  const parkingWallSign = new THREE.Mesh(
+    new THREE.BoxGeometry(12, 2.4, 0.3),
+    new THREE.MeshBasicMaterial({ map: makeSignTexture('🅿️ मल्टीलेवल कार पार्किंग • गोवर्धन', '#7f1d1d', '#fef3c7') })
+  );
+  parkingWallSign.position.set(-23, 12.2, -31.1);
+  yardGroup.add(parkingWallSign);
+
+  // Rooftop Square Chhatri Towers with White Trim Bands & Framed Windows
+  [-24, 6].forEach((tz) => {
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(6.2, 4.8, 6.2), bayMat);
+    tower.position.set(-14.5, 18.8, tz);
     tower.castShadow = true;
     yardGroup.add(tower);
 
-    const trim = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.5, 6.4), trimMat);
-    trim.position.set(-18, 20.6, tz);
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.55, 6.8), trimMat);
+    trim.position.set(-14.5, 21.4, tz);
     yardGroup.add(trim);
+
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.6, 5.4), sandstoneMat);
+    cap.position.set(-14.5, 21.9, tz);
+    yardGroup.add(cap);
   });
 
-  // Ground-floor Veranda Awning
-  const veranda = new THREE.Mesh(new THREE.BoxGeometry(5, 0.5, 46), sandstoneMat);
-  veranda.position.set(-9, 4.2, -8);
+  // Ground-floor Veranda Porch + Sandstone Jali Parapet + Green Shop Signboard Strip
+  const veranda = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.6, 46), sandstoneMat);
+  veranda.position.set(-9.5, 4.3, -8);
+  veranda.castShadow = true;
   yardGroup.add(veranda);
+
+  // Balcony Jali Parapet on top of Veranda
+  const parapet = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.15, 46), trimMat);
+  parapet.position.set(-6.5, 5.15, -8);
+  yardGroup.add(parapet);
+
+  // Long Green Shop Signboard Strip along Veranda Front (as seen in Street View)
+  const shopStrip = new THREE.Mesh(
+    new THREE.BoxGeometry(0.35, 1.1, 44),
+    new THREE.MeshBasicMaterial({ map: makeSignTexture('राधिका मिष्ठान एवं जलपान • गोवर्धन बस स्टैंड', '#15803d', '#fef08a') })
+  );
+  shopStrip.position.set(-6.2, 4.1, -8);
+  yardGroup.add(shopStrip);
+
+  // Shop Awnings & Shutters under Veranda
+  for (let sz = -26; sz <= 10; sz += 9) {
+    const awning = new THREE.Mesh(
+      new THREE.BoxGeometry(2.6, 0.22, 7.2),
+      new THREE.MeshLambertMaterial({ color: sz % 2 === 0 ? 0xea580c : 0xdc2626 })
+    );
+    awning.position.set(-7.6, 3.1, sz);
+    awning.rotation.z = -0.25;
+    yardGroup.add(awning);
+  }
+
+  // Two Parked Orange-Yellow EV City Buses in the Bus Stand Bays
+  yardGroup.add(buildParkedEvBus(-3.2, -5.5, -0.25));
+  yardGroup.add(buildParkedEvBus(8.2, -10.5, -0.35));
 
   // Low Red Sandstone Arcade + Domed Chhatri Pavilion (Left side in Street View)
   const arcade = new THREE.Mesh(new THREE.BoxGeometry(8, 5, 36), sandstoneMat);
