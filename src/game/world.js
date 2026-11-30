@@ -389,6 +389,174 @@ function buildParkedEvBus(x, z, rotY) {
   return bus;
 }
 
+function makeMuralWallTexture() {
+  const key = 'braj_mural_wall';
+  if (facadeTextureCache.has(key)) return facadeTextureCache.get(key);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+
+  // Red-brown brick base
+  ctx.fillStyle = '#9a4a3a';
+  ctx.fillRect(0, 0, 512, 128);
+
+  // 4 colorful Braj/Krishna mural panels with brick pillars between them
+  const panelColors = [
+    ['#ea580c', '#facc15', '#1d4ed8'],
+    ['#db2777', '#fde047', '#16a34a'],
+    ['#9333ea', '#fb923c', '#38bdf8'],
+    ['#dc2626', '#fef08a', '#0284c7'],
+  ];
+  for (let i = 0; i < 4; i++) {
+    const px = 12 + i * 124;
+    // Recessed cream border
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillRect(px, 14, 108, 96);
+    // Gradient/artistic mural background
+    const [c1, c2, c3] = panelColors[i];
+    ctx.fillStyle = c1;
+    ctx.fillRect(px + 4, 18, 100, 88);
+    // Stylized sun/halo & silhouettes
+    ctx.fillStyle = c2;
+    ctx.beginPath();
+    ctx.arc(px + 54, 48, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = c3;
+    ctx.beginPath();
+    ctx.arc(px + 44, 72, 14, 0, Math.PI * 2);
+    ctx.arc(px + 64, 74, 13, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  facadeTextureCache.set(key, tex);
+  return tex;
+}
+
+function makeBrickMarketTexture() {
+  const key = 'govardhan_brick_market';
+  if (facadeTextureCache.has(key)) return facadeTextureCache.get(key);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+
+  // Raw exposed Indian brick wall
+  ctx.fillStyle = '#8c4435';
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Brick mortar lines & weathered patches
+  ctx.fillStyle = 'rgba(40, 15, 10, 0.22)';
+  for (let y = 0; y < 256; y += 12) {
+    ctx.fillRect(0, y, 256, 2);
+  }
+  ctx.fillStyle = 'rgba(210, 180, 160, 0.14)';
+  ctx.fillRect(20, 24, 90, 60);
+  ctx.fillRect(150, 40, 75, 45);
+
+  // Upper floor windows
+  for (let col = 0; col < 3; col++) {
+    const wx = 24 + col * 82;
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(wx, 48, 36, 42);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(wx + 4, 52, 28, 34);
+  }
+
+  // Ground floor corrugated shop shutters
+  for (let sx = 12; sx < 240; sx += 78) {
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(sx, 148, 66, 108);
+    ctx.fillStyle = '#334155';
+    for (let ly = 154; ly < 254; ly += 7) {
+      ctx.fillRect(sx + 2, ly, 62, 2);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  facadeTextureCache.set(key, tex);
+  return tex;
+}
+
+function buildPoliceBarricade(x, z, rotY = 0) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = rotY;
+
+  const frameMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+  // Side legs
+  [-1.35, 1.35].forEach((lx) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.25, 0.65), frameMat);
+    leg.position.set(lx, 0.62, 0);
+    g.add(leg);
+  });
+  // Sign plate
+  const plate = new THREE.Mesh(
+    new THREE.BoxGeometry(2.6, 0.8, 0.08),
+    new THREE.MeshBasicMaterial({ map: makeSignTexture('कृपया रुकिए • यातायात पुलिस मथुरा', '#dc2626', '#fef08a') })
+  );
+  plate.position.set(0, 0.82, 0);
+  g.add(plate);
+  return g;
+}
+
+function buildParkedERickshaw(x, z, rotY = 0, bodyColor = 0xdc2626) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = rotY;
+
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(1.15, 0.85, 2.2),
+    new THREE.MeshLambertMaterial({ color: bodyColor })
+  );
+  body.position.y = 0.72;
+  body.castShadow = true;
+  g.add(body);
+
+  const roof = new THREE.Mesh(
+    new THREE.BoxGeometry(1.18, 0.1, 2.25),
+    new THREE.MeshLambertMaterial({ color: 0xf8fafc })
+  );
+  roof.position.y = 1.85;
+  g.add(roof);
+
+  // 4 thin canopy poles
+  [
+    [-0.52, 0.95],
+    [0.52, 0.95],
+    [-0.52, -0.95],
+    [0.52, -0.95],
+  ].forEach(([px, pz]) => {
+    const pole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.03, 0.03, 0.9, 6),
+      new THREE.MeshLambertMaterial({ color: 0x334155 })
+    );
+    pole.position.set(px, 1.4, pz);
+    g.add(pole);
+  });
+
+  // 3 wheels
+  const wGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.14, 10);
+  const wMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
+  [
+    [0, 0.24, 0.95],
+    [-0.55, 0.24, -0.75],
+    [0.55, 0.24, -0.75],
+  ].forEach(([wx, wy, wz]) => {
+    const w = new THREE.Mesh(wGeo, wMat);
+    w.rotation.z = Math.PI / 2;
+    w.position.set(wx, wy, wz);
+    g.add(w);
+  });
+
+  return g;
+}
+
 function buildBusStand(scene, colliders, x, z, name) {
   // Aligned with MDR94W / Mathura-Govardhan Rd (-0.35 rad)
   const yardGroup = new THREE.Group();
@@ -402,12 +570,12 @@ function buildBusStand(scene, colliders, x, z, name) {
   const bayMat = new THREE.MeshLambertMaterial({ map: bayTex });
   const recessedMat = new THREE.MeshLambertMaterial({ map: recessedTex });
 
-  // Wide Paved Concrete Plaza covering Bus Stand & Road Frontage (Zero green grass gap!)
+  // Wide Paved Concrete Plaza covering Bus Stand, Mural Wall & Market Frontage (Zero green grass gap!)
   const plazaFloor = new THREE.Mesh(
-    new THREE.BoxGeometry(105, 0.11, 96),
+    new THREE.BoxGeometry(220, 0.11, 96),
     new THREE.MeshLambertMaterial({ color: 0x64748b })
   );
-  plazaFloor.position.set(-4, 0.055, -20);
+  plazaFloor.position.set(-55, 0.055, -20);
   plazaFloor.receiveShadow = true;
   yardGroup.add(plazaFloor);
 
@@ -434,10 +602,10 @@ function buildBusStand(scene, colliders, x, z, name) {
   }
 
   // Yellow-Black Striped MDR94W Road Divider along road frontage
-  for (let dx = -38; dx <= 34; dx += 3.0) {
+  for (let dx = -148; dx <= 34; dx += 3.0) {
     const divSeg = new THREE.Mesh(
       new THREE.BoxGeometry(3.0, 0.45, 1.1),
-      Math.floor(dx / 3) % 2 === 0 ? yellowMat : blackMat
+      Math.floor((dx + 180) / 3) % 2 === 0 ? yellowMat : blackMat
     );
     divSeg.position.set(dx, 0.23, -44);
     divSeg.castShadow = true;
@@ -582,14 +750,355 @@ function buildBusStand(scene, colliders, x, z, name) {
   enquiryBody.position.set(-4, 1.7, -18);
   yardGroup.add(enquiryBody);
 
-  // Side road along the building
+  // --- Stretch Past the Parking Building (exact Street View match) ---
+  // 1. Parking Driveway + Yellow-Black Speed Breaker + Guard/Chai Tarp Stall
   const sideRoad = new THREE.Mesh(
-    new THREE.BoxGeometry(8, 0.15, 58),
-    new THREE.MeshLambertMaterial({ color: 0x2b2d42 })
+    new THREE.BoxGeometry(10, 0.15, 58),
+    new THREE.MeshLambertMaterial({ color: 0x334155 })
   );
-  sideRoad.position.set(-44, 0.075, 2);
+  sideRoad.position.set(-40, 0.075, -2);
   sideRoad.receiveShadow = true;
   yardGroup.add(sideRoad);
+
+  for (let bx = -44; bx <= -36; bx += 1.2) {
+    const bump = new THREE.Mesh(
+      new THREE.BoxGeometry(1.1, 0.22, 0.9),
+      Math.floor(bx) % 2 === 0 ? yellowMat : blackMat
+    );
+    bump.position.set(bx, 0.14, -27);
+    yardGroup.add(bump);
+  }
+
+  const guardStall = new THREE.Mesh(
+    new THREE.BoxGeometry(3.8, 2.4, 3.2),
+    new THREE.MeshLambertMaterial({ color: 0x1e293b })
+  );
+  guardStall.position.set(-34.5, 1.2, -26);
+  yardGroup.add(guardStall);
+
+  // 2. Braj Mural Boundary Wall + Large Leafy Shade Tree + 2-Story Brick House Behind
+  const muralWall = new THREE.Mesh(
+    new THREE.BoxGeometry(24, 3.2, 0.7),
+    new THREE.MeshLambertMaterial({ map: makeMuralWallTexture() })
+  );
+  muralWall.position.set(-57, 1.6, -24);
+  muralWall.castShadow = true;
+  muralWall.receiveShadow = true;
+  yardGroup.add(muralWall);
+
+  const treeTrunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.45, 0.65, 6.5, 8),
+    new THREE.MeshLambertMaterial({ color: 0x5c4033 })
+  );
+  treeTrunk.position.set(-55, 3.25, -21);
+  treeTrunk.castShadow = true;
+  yardGroup.add(treeTrunk);
+
+  const foliageMat = new THREE.MeshLambertMaterial({ color: 0x3f6212 });
+  [
+    [-55, 8.2, -21, 5.2],
+    [-59, 7.2, -22, 4.0],
+    [-51, 7.4, -20, 4.2],
+  ].forEach(([tx, ty, tz, r]) => {
+    const canopy = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), foliageMat);
+    canopy.position.set(tx, ty, tz);
+    canopy.castShadow = true;
+    yardGroup.add(canopy);
+  });
+
+  const brickMat = new THREE.MeshLambertMaterial({ map: makeBrickMarketTexture() });
+  const backBrickHouse = new THREE.Mesh(new THREE.BoxGeometry(16, 7.5, 11), brickMat);
+  backBrickHouse.position.set(-57, 3.75, -14);
+  backBrickHouse.castShadow = true;
+  yardGroup.add(backBrickHouse);
+
+  // 3. Blue-Tarp Tea Stall + White-Washed Shop + "Prince General Store" 2-Story Brick/Plaster Building
+  const blueTarp = new THREE.Mesh(
+    new THREE.BoxGeometry(6.8, 0.14, 5.2),
+    new THREE.MeshLambertMaterial({ color: 0x2563eb })
+  );
+  blueTarp.position.set(-69.5, 2.75, -26.5);
+  blueTarp.rotation.x = 0.18;
+  yardGroup.add(blueTarp);
+
+  // Roadside Electric Pole with Dark-Brown Vertical Signboard (right beside blue tarp)
+  const poleMat = new THREE.MeshLambertMaterial({ color: 0x78350f });
+  const elecPole1 = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 10.5, 8), poleMat);
+  elecPole1.position.set(-72.2, 5.25, -27.5);
+  elecPole1.castShadow = true;
+  yardGroup.add(elecPole1);
+
+  const poleSign = new THREE.Mesh(
+    new THREE.BoxGeometry(1.6, 2.3, 0.18),
+    new THREE.MeshBasicMaterial({ map: makeSignTexture('श्री गिरिराज\nधाम →', '#451a03', '#fef3c7') })
+  );
+  poleSign.position.set(-72.2, 5.4, -27.8);
+  yardGroup.add(poleSign);
+
+  // 3a. White-Washed Single-Story Shop with Concrete Chhajja & Brick Parapet
+  const whiteShopMat = new THREE.MeshLambertMaterial({ color: 0xe7e5e4 });
+  const whiteShop = new THREE.Mesh(new THREE.BoxGeometry(8.2, 4.2, 10.5), whiteShopMat);
+  whiteShop.position.set(-76.5, 2.1, -21.5);
+  whiteShop.castShadow = true;
+  yardGroup.add(whiteShop);
+
+  const whiteShopDoor = new THREE.Mesh(
+    new THREE.BoxGeometry(4.0, 3.0, 0.4),
+    new THREE.MeshLambertMaterial({ color: 0x1c1917 })
+  );
+  whiteShopDoor.position.set(-76.2, 1.5, -26.7);
+  yardGroup.add(whiteShopDoor);
+
+  const iceBox = new THREE.Mesh(
+    new THREE.BoxGeometry(1.8, 1.0, 0.9),
+    new THREE.MeshLambertMaterial({ color: 0xf8fafc })
+  );
+  iceBox.position.set(-79.2, 0.5, -27.3);
+  yardGroup.add(iceBox);
+
+  const whiteChhajja = new THREE.Mesh(
+    new THREE.BoxGeometry(8.8, 0.35, 1.8),
+    new THREE.MeshLambertMaterial({ color: 0xd6d3d1 })
+  );
+  whiteChhajja.position.set(-76.5, 4.25, -27.2);
+  yardGroup.add(whiteChhajja);
+
+  const whiteBrickParapet = new THREE.Mesh(
+    new THREE.BoxGeometry(8.2, 1.15, 10.5),
+    new THREE.MeshLambertMaterial({ color: 0x8c4435 })
+  );
+  whiteBrickParapet.position.set(-76.5, 4.85, -21.5);
+  yardGroup.add(whiteBrickParapet);
+
+  const yellowSideBanner = new THREE.Mesh(
+    new THREE.BoxGeometry(2.2, 2.4, 0.2),
+    new THREE.MeshBasicMaterial({ map: makeSignTexture('शीतल पेय', '#facc15', '#b91c1c') })
+  );
+  yellowSideBanner.position.set(-79.6, 2.8, -26.85);
+  yardGroup.add(yellowSideBanner);
+
+  // 3b. "प्रिंस सामान्य स्टोर" (Prince General Store) — 2-Story Brick + Grey-Plaster Building
+  const princeBase = new THREE.Mesh(new THREE.BoxGeometry(12.5, 4.2, 11.5), brickMat);
+  princeBase.position.set(-87.2, 2.1, -20.5);
+  princeBase.castShadow = true;
+  yardGroup.add(princeBase);
+
+  // Yellow & Red Ground-Floor Awning Banner
+  const princeBanner = new THREE.Mesh(
+    new THREE.BoxGeometry(12.2, 1.45, 0.35),
+    new THREE.MeshBasicMaterial({ map: makeSignTexture('प्रिंस सामान्य स्टोर • कोल्ड ड्रिंक्स', '#facc15', '#dc2626') })
+  );
+  princeBanner.position.set(-87.2, 3.65, -26.5);
+  princeBanner.rotation.x = 0.2;
+  yardGroup.add(princeBanner);
+
+  // Upper Floor Left: Exposed Red-Brick Wall + Maroon Signboard
+  const princeUpperBrick = new THREE.Mesh(new THREE.BoxGeometry(7.2, 4.4, 11.2), brickMat);
+  princeUpperBrick.position.set(-84.5, 6.4, -20.5);
+  princeUpperBrick.castShadow = true;
+  yardGroup.add(princeUpperBrick);
+
+  const upperMaroonSign = new THREE.Mesh(
+    new THREE.BoxGeometry(4.2, 1.2, 0.2),
+    new THREE.MeshBasicMaterial({ map: makeSignTexture('गोवर्धन धाम', '#7f1d1d', '#fef3c7') })
+  );
+  upperMaroonSign.position.set(-85.5, 6.2, -26.2);
+  yardGroup.add(upperMaroonSign);
+
+  // Upper Floor Right: Light Grey/Pale-Blue Plastered Room + Chhajja Overhang
+  const princeUpperGrey = new THREE.Mesh(
+    new THREE.BoxGeometry(5.6, 4.1, 11.2),
+    new THREE.MeshLambertMaterial({ color: 0xcbd5e1 })
+  );
+  princeUpperGrey.position.set(-90.8, 6.25, -20.5);
+  princeUpperGrey.castShadow = true;
+  yardGroup.add(princeUpperGrey);
+
+  const greyChhajja = new THREE.Mesh(
+    new THREE.BoxGeometry(6.0, 0.32, 1.8),
+    new THREE.MeshLambertMaterial({ color: 0x94a3b8 })
+  );
+  greyChhajja.position.set(-90.8, 8.2, -26.6);
+  yardGroup.add(greyChhajja);
+
+  // 3c. Small Green-Awning Shop (between Prince Store & Bajrang Dhaba)
+  const smallShop = new THREE.Mesh(new THREE.BoxGeometry(6.5, 4.4, 11.5), brickMat);
+  smallShop.position.set(-96.8, 2.2, -20.5);
+  smallShop.castShadow = true;
+  yardGroup.add(smallShop);
+
+  const greenAwning = new THREE.Mesh(
+    new THREE.BoxGeometry(6.2, 0.25, 2.2),
+    new THREE.MeshLambertMaterial({ color: 0x16a34a })
+  );
+  greenAwning.position.set(-96.8, 3.2, -27.0);
+  greenAwning.rotation.x = 0.22;
+  yardGroup.add(greenAwning);
+
+  // 3d. "श्री बजरंग ढाबा" (Bajrang Dhaba) — Prominent 2-Story Restaurant
+  const dhabaGround = new THREE.Mesh(
+    new THREE.BoxGeometry(20, 4.4, 12),
+    new THREE.MeshLambertMaterial({ color: 0x991b1b })
+  );
+  dhabaGround.position.set(-110.2, 2.2, -20.5);
+  dhabaGround.castShadow = true;
+  yardGroup.add(dhabaGround);
+
+  const dhabaUpper = new THREE.Mesh(
+    new THREE.BoxGeometry(20, 4.0, 11.6),
+    new THREE.MeshLambertMaterial({ color: 0xf8fafc })
+  );
+  dhabaUpper.position.set(-110.2, 6.4, -20.5);
+  dhabaUpper.castShadow = true;
+  yardGroup.add(dhabaUpper);
+
+  // Two huge Red/Maroon Rooftop Signboards: "बजरंग ढाबा"
+  const dhabaTopLeft = new THREE.Mesh(
+    new THREE.BoxGeometry(8.5, 2.2, 0.3),
+    new THREE.MeshBasicMaterial({ map: makeSignTexture('बजरंग ढाबा', '#b91c1c', '#ffffff') })
+  );
+  dhabaTopLeft.position.set(-105.0, 7.6, -26.4);
+  yardGroup.add(dhabaTopLeft);
+
+  const dhabaTopRight = new THREE.Mesh(
+    new THREE.BoxGeometry(10.5, 2.4, 0.3),
+    new THREE.MeshBasicMaterial({ map: makeSignTexture('बजरंग ढाबा • घर जैसा स्वाद', '#b91c1c', '#ffffff') })
+  );
+  dhabaTopRight.position.set(-114.8, 7.8, -26.4);
+  yardGroup.add(dhabaTopRight);
+
+  // Ground-floor Signboards: Left Black ("श्री बजरंग ढाबा") + Right Yellow ("फैमिली रेस्टोरेंट")
+  const dhabaSignLeft = new THREE.Mesh(
+    new THREE.BoxGeometry(7.2, 1.5, 0.3),
+    new THREE.MeshBasicMaterial({ map: makeSignTexture('श्री बजरंग ढाबा', '#18181b', '#facc15') })
+  );
+  dhabaSignLeft.position.set(-104.5, 3.8, -26.7);
+  yardGroup.add(dhabaSignLeft);
+
+  const dhabaSignRight = new THREE.Mesh(
+    new THREE.BoxGeometry(11.0, 1.6, 0.3),
+    new THREE.MeshBasicMaterial({ map: makeSignTexture('बजरंग ढाबा • फैमिली रेस्टोरेंट', '#facc15', '#18181b') })
+  );
+  dhabaSignRight.position.set(-114.2, 3.7, -26.7);
+  yardGroup.add(dhabaSignRight);
+
+  // Red-Cloth Street Food Cart (Thela) + Blue Water Drum in front of Bajrang Dhaba
+  const thelaBody = new THREE.Mesh(
+    new THREE.BoxGeometry(3.2, 0.9, 1.8),
+    new THREE.MeshLambertMaterial({ color: 0xdc2626 })
+  );
+  thelaBody.position.set(-110.5, 0.95, -29.2);
+  yardGroup.add(thelaBody);
+
+  const waterDrum = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.32, 0.95, 10),
+    new THREE.MeshLambertMaterial({ color: 0x2563eb })
+  );
+  waterDrum.position.set(-116.5, 0.48, -29.2);
+  yardGroup.add(waterDrum);
+
+  // 3e. "श्री जी धाम" / Ashirvad Blue-Painted 2-Story Building + Slanted Stall Shade
+  const shreeJiBldg = new THREE.Mesh(
+    new THREE.BoxGeometry(12.5, 8.2, 11.8),
+    new THREE.MeshLambertMaterial({ color: 0x0284c7 })
+  );
+  shreeJiBldg.position.set(-126.8, 4.1, -20.5);
+  shreeJiBldg.castShadow = true;
+  yardGroup.add(shreeJiBldg);
+
+  const shreeJiSign = new THREE.Mesh(
+    new THREE.BoxGeometry(6.8, 1.5, 0.25),
+    new THREE.MeshBasicMaterial({ map: makeSignTexture('श्री जी धाम', '#facc15', '#b91c1c') })
+  );
+  shreeJiSign.position.set(-128.5, 4.6, -26.5);
+  yardGroup.add(shreeJiSign);
+
+  const ashirvadHeader = new THREE.Mesh(
+    new THREE.BoxGeometry(11.5, 1.4, 0.25),
+    new THREE.MeshBasicMaterial({ map: makeSignTexture('ashirvad pipes', '#0369a1', '#fb923c') })
+  );
+  ashirvadHeader.position.set(-126.8, 7.3, -26.5);
+  yardGroup.add(ashirvadHeader);
+
+  const stallCanopy = new THREE.Mesh(
+    new THREE.BoxGeometry(11.5, 0.14, 5.2),
+    new THREE.MeshLambertMaterial({ color: 0x57534e })
+  );
+  stallCanopy.position.set(-126.8, 2.7, -28.2);
+  stallCanopy.rotation.x = 0.22;
+  yardGroup.add(stallCanopy);
+
+  // 3f. Rightmost Pale-Mint/Cream Building with "LUX" & "ashirvad" Wall Paintings
+  const luxBldg = new THREE.Mesh(
+    new THREE.BoxGeometry(13.5, 9.2, 12),
+    new THREE.MeshLambertMaterial({ color: 0xd1fae5 })
+  );
+  luxBldg.position.set(-140.2, 4.6, -20.5);
+  luxBldg.castShadow = true;
+  yardGroup.add(luxBldg);
+
+  const luxBanner = new THREE.Mesh(
+    new THREE.BoxGeometry(9.0, 2.8, 0.25),
+    new THREE.MeshBasicMaterial({ map: makeSignTexture('LUX गंजी', '#facc15', '#dc2626') })
+  );
+  luxBanner.position.set(-141.5, 6.8, -26.6);
+  yardGroup.add(luxBanner);
+
+  const ashirvadWall = new THREE.Mesh(
+    new THREE.BoxGeometry(9.0, 3.2, 0.25),
+    new THREE.MeshBasicMaterial({ map: makeSignTexture('ashirvad by aliaxis', '#0284c7', '#ffffff') })
+  );
+  ashirvadWall.position.set(-141.5, 2.4, -26.6);
+  yardGroup.add(ashirvadWall);
+
+  const elecPole2 = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.14, 0.18, 10.5, 8),
+    new THREE.MeshLambertMaterial({ color: 0x64748b })
+  );
+  elecPole2.position.set(-95, 5.25, -27.5);
+  yardGroup.add(elecPole2);
+
+  const overheadWire = new THREE.Mesh(
+    new THREE.BoxGeometry(68, 0.05, 0.05),
+    new THREE.MeshBasicMaterial({ color: 0x0f172a })
+  );
+  overheadWire.position.set(-106, 9.8, -27.5);
+  yardGroup.add(overheadWire);
+
+  // 4. Yellow Mathura Traffic Police Barricades + E-Rickshaw (Toto) Stand
+  yardGroup.add(buildPoliceBarricade(-52, -32.5, 0.25));
+  yardGroup.add(buildPoliceBarricade(-62, -33.5, 0.05));
+
+  yardGroup.add(buildParkedERickshaw(-56, -29.5, 0.1, 0x1d4ed8));
+  yardGroup.add(buildParkedERickshaw(-67, -31.5, 1.45, 0x0d9488));
+  yardGroup.add(buildParkedERickshaw(-73, -31.5, 1.5, 0xdc2626));
+  yardGroup.add(buildParkedERickshaw(-79, -31.5, 1.55, 0xdc2626));
+
+  // 5. Tall Overhead Steel Gantry Frame on MDR94W Divider (Multilevel Car Parking Sign)
+  const gantryMat = new THREE.MeshLambertMaterial({ color: 0x64748b });
+  [-48, -44].forEach((gx) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.45, 12.5, 0.45), gantryMat);
+    leg.position.set(gx, 6.25, -44);
+    leg.castShadow = true;
+    yardGroup.add(leg);
+  });
+  const gantryTruss = new THREE.Mesh(new THREE.BoxGeometry(12, 3.4, 0.4), gantryMat);
+  gantryTruss.position.set(-46, 11.2, -44);
+  yardGroup.add(gantryTruss);
+
+  const gantryYellowBoard = new THREE.Mesh(
+    new THREE.BoxGeometry(5.6, 2.6, 0.3),
+    new THREE.MeshBasicMaterial({ map: makeSignTexture('मल्टीलेवल\nकार पार्किंग', '#fef08a', '#b91c1c') })
+  );
+  gantryYellowBoard.position.set(-46, 7.8, -44);
+  yardGroup.add(gantryYellowBoard);
+
+  const gantryArrowBoard = new THREE.Mesh(
+    new THREE.BoxGeometry(3.2, 1.4, 0.3),
+    new THREE.MeshBasicMaterial({ map: makeSignTexture('← पार्किंग', '#f8fafc', '#dc2626') })
+  );
+  gantryArrowBoard.position.set(-46, 3.6, -44);
+  yardGroup.add(gantryArrowBoard);
 
   // --- Opposite Side of Mathura-Govardhan Rd (flush with paved plaza, zero green gap) ---
   // 1. Divine Restaurant (Left side across the road)
