@@ -87,32 +87,7 @@ export default function App() {
     });
     engineRef.current = engine;
 
-    const bindHoldKey = useCallback((code) => {
-    const press = (e) => {
-      e.preventDefault();
-      engineRef.current?.setKey(code, true);
-    };
-    const release = (e) => {
-      e.preventDefault();
-      engineRef.current?.setKey(code, false);
-    };
-    return {
-      onPointerDown: press,
-      onPointerUp: release,
-      onPointerLeave: release,
-      onPointerCancel: release,
-    };
-  }, []);
-
-  const handleEnterExit = () => {
-    engineRef.current?.toggleVehicle();
-  };
-
-  const handleHorn = () => {
-    engineRef.current?.triggerHorn();
-  };
-
-  return () => {
+    return () => {
       engine.dispose();
       engineRef.current = null;
     };
