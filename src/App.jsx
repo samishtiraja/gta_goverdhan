@@ -161,32 +161,7 @@ export default function App() {
       }
     };
     window.addEventListener('keydown', onKey);
-    const bindHoldKey = useCallback((code) => {
-    const press = (e) => {
-      e.preventDefault();
-      engineRef.current?.setKey(code, true);
-    };
-    const release = (e) => {
-      e.preventDefault();
-      engineRef.current?.setKey(code, false);
-    };
-    return {
-      onPointerDown: press,
-      onPointerUp: release,
-      onPointerLeave: release,
-      onPointerCancel: release,
-    };
-  }, []);
-
-  const handleEnterExit = () => {
-    engineRef.current?.toggleVehicle();
-  };
-
-  const handleHorn = () => {
-    engineRef.current?.triggerHorn();
-  };
-
-  return () => window.removeEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, [started, garageOpen, mapOpen, toggleMap]);
 
   const handleStart = () => {
