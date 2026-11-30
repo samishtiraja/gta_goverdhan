@@ -18,6 +18,9 @@ function loadSave() {
   return { money: 500, unlockedIds: ['auto'] };
 }
 
+
+
+
 export default function App() {
   const containerRef = useRef(null);
   const minimapRef = useRef(null);
