@@ -24,16 +24,19 @@ export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, 
       if (loaded >= govardhanTiles.tiles.length) setTilesReady(true);
     };
 
+    const base = import.meta.env.BASE_URL || './';
+    const resolveTile = (relPath) => `${base}${relPath.replace(/^\//, '')}`;
+
     roadImagesRef.current = govardhanTiles.tiles.map((t) => {
       const img = new Image();
-      img.src = t.file.replace('/map-tiles/', '/map-tiles-road/');
+      img.src = resolveTile(t.file.replace('/map-tiles/', '/map-tiles-road/'));
       img.onload = onDone;
       return { img, ...t };
     });
 
     satImagesRef.current = govardhanTiles.tiles.map((t) => {
       const img = new Image();
-      img.src = t.file;
+      img.src = resolveTile(t.file);
       img.onload = onDone;
       return { img, ...t };
     });
@@ -303,6 +306,15 @@ export default function MapModal({ isOpen, onClose, snapshot, onSelectWaypoint, 
             onMouseMove={handleMouseMove}
             onMouseUp={handleMouseUp}
             onMouseLeave={() => (dragRef.current.active = false)}
+            onTouchStart={(e) => {
+              if (e.touches[0]) handleMouseDown(e.touches[0]);
+            }}
+            onTouchMove={(e) => {
+              if (e.touches[0]) handleMouseMove(e.touches[0]);
+            }}
+            onTouchEnd={(e) => {
+              if (e.changedTouches[0]) handleMouseUp(e.changedTouches[0]);
+            }}
             title="Scroll से Zoom करें, Drag से घुमाएं, Click से रास्ता सेट करें"
           />
 

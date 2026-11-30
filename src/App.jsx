@@ -84,7 +84,32 @@ export default function App() {
     });
     engineRef.current = engine;
 
-    return () => {
+    const bindHoldKey = useCallback((code) => {
+    const press = (e) => {
+      e.preventDefault();
+      engineRef.current?.setKey(code, true);
+    };
+    const release = (e) => {
+      e.preventDefault();
+      engineRef.current?.setKey(code, false);
+    };
+    return {
+      onPointerDown: press,
+      onPointerUp: release,
+      onPointerLeave: release,
+      onPointerCancel: release,
+    };
+  }, []);
+
+  const handleEnterExit = () => {
+    engineRef.current?.toggleVehicle();
+  };
+
+  const handleHorn = () => {
+    engineRef.current?.triggerHorn();
+  };
+
+  return () => {
       engine.dispose();
       engineRef.current = null;
     };
@@ -136,7 +161,32 @@ export default function App() {
       }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    const bindHoldKey = useCallback((code) => {
+    const press = (e) => {
+      e.preventDefault();
+      engineRef.current?.setKey(code, true);
+    };
+    const release = (e) => {
+      e.preventDefault();
+      engineRef.current?.setKey(code, false);
+    };
+    return {
+      onPointerDown: press,
+      onPointerUp: release,
+      onPointerLeave: release,
+      onPointerCancel: release,
+    };
+  }, []);
+
+  const handleEnterExit = () => {
+    engineRef.current?.toggleVehicle();
+  };
+
+  const handleHorn = () => {
+    engineRef.current?.triggerHorn();
+  };
+
+  return () => window.removeEventListener('keydown', onKey);
   }, [started, garageOpen, mapOpen, toggleMap]);
 
   const handleStart = () => {
@@ -175,6 +225,31 @@ export default function App() {
     if (engineRef.current) {
       setMapSnapshot(engineRef.current.getMapSnapshot());
     }
+  };
+
+  const bindHoldKey = useCallback((code) => {
+    const press = (e) => {
+      e.preventDefault();
+      engineRef.current?.setKey(code, true);
+    };
+    const release = (e) => {
+      e.preventDefault();
+      engineRef.current?.setKey(code, false);
+    };
+    return {
+      onPointerDown: press,
+      onPointerUp: release,
+      onPointerLeave: release,
+      onPointerCancel: release,
+    };
+  }, []);
+
+  const handleEnterExit = () => {
+    engineRef.current?.toggleVehicle();
+  };
+
+  const handleHorn = () => {
+    engineRef.current?.triggerHorn();
   };
 
   return (
@@ -267,9 +342,9 @@ export default function App() {
           </div>
 
           {!hudState.inVehicle && hudState.nearbyVehicle && !garageOpen && (
-            <div className="interact-prompt">
+            <button type="button" className="interact-prompt" onClick={handleEnterExit}>
               <kbd>E</kbd> <span>{hudState.nearbyVehicle} में बैठें</span>
-            </div>
+            </button>
           )}
 
           {toast && <div className="toast">{toast}</div>}
@@ -295,6 +370,71 @@ export default function App() {
               </div>
             )}
           </div>
+
+          {/* Mobile On-Screen Touch Controls */}
+          {!garageOpen && !mapOpen && (
+            <div className="mobile-controls" aria-label="Mobile Game Controls">
+              <div className="mobile-steer-group">
+                <button
+                  type="button"
+                  className="touch-btn steer-btn"
+                  aria-label="Turn Left"
+                  {...bindHoldKey('KeyA')}
+                >
+                  ◀
+                </button>
+                <button
+                  type="button"
+                  className="touch-btn steer-btn"
+                  aria-label="Turn Right"
+                  {...bindHoldKey('KeyD')}
+                >
+                  ▶
+                </button>
+              </div>
+
+              <div className="mobile-right-group">
+                <div className="mobile-action-row">
+                  {(hudState.inVehicle || hudState.nearbyVehicle) && (
+                    <button
+                      type="button"
+                      className="touch-btn action-btn enter-btn"
+                      onClick={handleEnterExit}
+                      aria-label="Enter or Exit Vehicle"
+                    >
+                      {hudState.inVehicle ? 'उतरें' : 'बैठें'} 🚗
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="touch-btn action-btn horn-btn"
+                    onClick={handleHorn}
+                    aria-label="Horn"
+                  >
+                    📢
+                  </button>
+                </div>
+                <div className="mobile-pedal-row">
+                  <button
+                    type="button"
+                    className="touch-btn pedal-btn brake-btn"
+                    aria-label="Brake or Reverse"
+                    {...bindHoldKey('KeyS')}
+                  >
+                    ▼
+                  </button>
+                  <button
+                    type="button"
+                    className="touch-btn pedal-btn gas-btn"
+                    aria-label="Forward or Accelerate"
+                    {...bindHoldKey('KeyW')}
+                  >
+                    ▲
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

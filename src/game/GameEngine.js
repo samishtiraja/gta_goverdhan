@@ -145,6 +145,35 @@ export class GameEngine {
       this.camZoom = THREE.MathUtils.clamp(this.camZoom + e.deltaY * 0.0008, 0.65, 1.8);
     };
 
+    // Single-finger Touch Drag for Mobile Camera Orbit
+    this._touchId = null;
+    this._onTouchStart = (e) => {
+      sound.init();
+      if (!this.started || this.paused || e.touches.length === 0) return;
+      const t = e.touches[0];
+      this._touchId = t.identifier;
+      this.isDragging = true;
+      this.lastMouse = { x: t.clientX, y: t.clientY };
+    };
+
+    this._onTouchMove = (e) => {
+      if (!this.isDragging || !this.started || this.paused) return;
+      const t = Array.from(e.touches).find((item) => item.identifier === this._touchId) || e.touches[0];
+      if (!t) return;
+      e.preventDefault();
+      const dx = t.clientX - this.lastMouse.x;
+      const dy = t.clientY - this.lastMouse.y;
+      this.lastMouse = { x: t.clientX, y: t.clientY };
+
+      this.camYawOffset -= dx * 0.007;
+      this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * 0.005, 0.12, 1.15);
+    };
+
+    this._onTouchEnd = () => {
+      this._touchId = null;
+      this.isDragging = false;
+    };
+
     this._onResize = () => {
       if (!this.container) return;
       this.camera.aspect = this.container.clientWidth / this.container.clientHeight;
@@ -158,7 +187,22 @@ export class GameEngine {
     window.addEventListener('mousemove', this._onMouseMove);
     window.addEventListener('mouseup', this._onMouseUp);
     this.renderer.domElement.addEventListener('wheel', this._onWheel, { passive: true });
+    this.renderer.domElement.addEventListener('touchstart', this._onTouchStart, { passive: true });
+    this.renderer.domElement.addEventListener('touchmove', this._onTouchMove, { passive: false });
+    this.renderer.domElement.addEventListener('touchend', this._onTouchEnd);
+    this.renderer.domElement.addEventListener('touchcancel', this._onTouchEnd);
     window.addEventListener('resize', this._onResize);
+  }
+
+  setKey(code, pressed) {
+    sound.init();
+    this.keys[code] = pressed;
+  }
+
+  triggerHorn() {
+    sound.init();
+    if (!this.started || this.paused) return;
+    sound.playHorn(this.player.inVehicle ? this.player.inVehicle.type : 'car');
   }
 
   start() {
@@ -591,6 +635,10 @@ export class GameEngine {
     window.removeEventListener('mousemove', this._onMouseMove);
     window.removeEventListener('mouseup', this._onMouseUp);
     this.renderer.domElement.removeEventListener('wheel', this._onWheel);
+    this.renderer.domElement.removeEventListener('touchstart', this._onTouchStart);
+    this.renderer.domElement.removeEventListener('touchmove', this._onTouchMove);
+    this.renderer.domElement.removeEventListener('touchend', this._onTouchEnd);
+    this.renderer.domElement.removeEventListener('touchcancel', this._onTouchEnd);
     window.removeEventListener('resize', this._onResize);
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);
